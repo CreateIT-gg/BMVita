@@ -54,6 +54,9 @@ else()
         SceDisplay_stub SceCtrl_stub SceTouch_stub SceSysmem_stub SceIofilemgr_stub
         SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceAppMgr_stub SceSysmodule_stub m)
     vita_create_self(eboot.bin bmvita)
+    # Keep the identity fixed. SDK versions differ in the content ID they fill in,
+    # and VitaShell passes it to the system installer, so updates must match.
+    set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s CONTENT_ID=HB0001-BMVITA001_00-0000000000000000")
     vita_create_vpk(BMVita-${PROJECT_VERSION}.vpk BMVITA001 eboot.bin
         VERSION "00.31" NAME "BMVita"
         FILE assets/icon0.png sce_sys/icon0.png

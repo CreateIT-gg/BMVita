@@ -54,7 +54,9 @@ Press **Triangle** on the dashboard to change color. The background stays true b
 
 ## Install and try it
 
-1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita-0.3.1.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.1 uses title ID `BMVITA001` and Vita package version `00.31`. You can install over an earlier build.
+1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita-0.3.1.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.1 uses title ID `BMVITA001` and Vita package version `00.31`. To update, install the new VPK over the old app. Your settings stay in `ux0:data/BMVita`.
+
+   **Two BMVita icons after an update?** Versions up to 0.3.0 did not all carry the same content ID, which is the likely cause. Delete every BMVita icon from the home screen once, then install the latest VPK. Settings are kept. From 0.3.1 on, every version uses the same ID.
 2. Open BMVita. It starts in **Auto ENET_WIFI** by default. To try the dashboard without a car, press **Start** for Garage and choose **Data source → Use simulator**. Look for **SIMULATOR** in the top right.
 3. Push the left stick up for more simulated throttle or down for less. Let go to resume the automatic sweep. Tap a side gauge to swap it into the center.
 4. To stay offline next time, set **Garage → On launch → Simulator**. **Data source** changes the current session. **On launch** changes the next one.

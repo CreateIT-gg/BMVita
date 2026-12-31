@@ -13,15 +13,20 @@ struct Pid {
     uint16_t intervalMs;
 };
 constexpr Pid plan[] = {
-    {0x00, 4, COUNT, 0},    {0x20, 4, COUNT, 0},        {0x40, 4, COUNT, 0},
-    {0x33, 1, BOOST, 5000}, {0x0B, 1, BOOST, 160},      {0x05, 1, COOLANT, 1800},
-    {0x5C, 1, OIL, 2000},   {0x0F, 1, INTAKE, 1000},    {0x42, 2, VOLTAGE, 1200},
-    {0x04, 1, LOAD, 350},   {0x23, 2, RAIL, 420},       {0x24, 4, LAMBDA, 350},
-    {0x34, 4, LAMBDA, 350}, {0x06, 1, SHORT_TRIM, 750}, {0x07, 1, LONG_TRIM, 2500}};
+    {0x00, 4, COUNT, 0},         {0x20, 4, COUNT, 0},        {0x40, 4, COUNT, 0},
+    {0x0C, 2, RPM, 220},         {0x33, 1, BOOST, 5000},     {0x0B, 1, BOOST, 160},
+    {0x05, 1, COOLANT, 1800},    {0x5C, 1, OIL, 2000},       {0x0F, 1, INTAKE, 1000},
+    {0x42, 2, VOLTAGE, 1200},    {0x04, 1, LOAD, 350},       {0x23, 2, RAIL, 420},
+    {0x24, 4, LAMBDA, 350},      {0x34, 4, LAMBDA, 350},     {0x06, 1, SHORT_TRIM, 750},
+    {0x07, 1, LONG_TRIM, 2500},  {0x0D, 1, SPEED, 300},      {0x0E, 1, TIMING, 400},
+    {0x11, 1, THROTTLE, 350},    {0x10, 2, MAF, 500},        {0x44, 2, TARGET_LAMBDA, 650},
+    {0x3C, 2, CATALYST, 2000}};
 constexpr size_t count = sizeof(plan) / sizeof(plan[0]);
 constexpr uint32_t minIntervalMs = 34;
 constexpr uint32_t baroLifetimeMs = 30000;
-constexpr uint32_t lifetimeMs[COUNT] = {2000, 7000, 7000, 5000, 5000, 2500, 2500, 2500, 4000, 8000};
+constexpr uint32_t lifetimeMs[] = {2000, 7000, 7000, 5000, 5000, 2500, 2500, 2500, 4000,
+                                   8000, 1500, 2500, 2500, 2500, 2500, 4000, 7000};
+static_assert(sizeof(lifetimeMs) / sizeof(lifetimeMs[0]) == COUNT, "one expiry per gauge");
 
 constexpr size_t indexFor(uint8_t pid) {
     for (size_t i = 0; i < count; ++i)
@@ -36,7 +41,13 @@ bool inRange(Gauge g) {
 } // namespace
 
 void Telemetry::reset() {
+    const bool priority = rpmPriority_;
     *this = Telemetry{};
+    rpmPriority_ = priority;
+}
+
+bool Telemetry::freshRpm(uint32_t nowMs) const {
+    return samples_[RPM].reading.valid && nowMs - samples_[RPM].updated < 350;
 }
 
 void Telemetry::clearPeaks() {
@@ -130,12 +141,20 @@ uint8_t Telemetry::nextPid(uint32_t nowMs, Gauge priority) {
             choice = i;
             break;
         }
+        const uint32_t age = nowMs - q.sent;
+        // A responsive shift light needs regular samples even during the
+        // initial sweep. Never preempt two slots in succession on a slow
+        // link, and leave unanswered RPM requests on normal backoff.
+        const bool shift = p.gauge == RPM && rpmPriority_;
+        if (shift && !q.misses && age >= 100 && q.sent != lastSend_) {
+            choice = i;
+            break;
+        }
         uint32_t interval = p.intervalMs;
-        if (p.gauge == priority && p.id != 0x33) interval = 100;
+        if (shift || (p.gauge == priority && p.id != 0x33)) interval = 100;
         // Unanswered PIDs back off to 2/4/8/16 seconds. Use the oldest
         // deadline so that a slow link cannot starve temperature updates.
         if (q.misses) interval = 1000u << q.misses;
-        const uint32_t age = nowMs - q.sent;
         if (age >= interval && (choice == count || age - interval > oldest)) {
             choice = i;
             oldest = age - interval;
@@ -163,7 +182,10 @@ void Telemetry::updateBoost(uint32_t nowMs) {
 bool Telemetry::receive(uint8_t pid, const uint8_t* data, size_t len, uint32_t nowMs) {
     if (simulating_) reset();
     const size_t i = indexFor(pid);
-    if (!data || i == count || len < plan[i].bytes || !pidPossible(pid)) return false;
+    if (!data || i == count || len < plan[i].bytes || !pidPossible(pid)) {
+        if (pid == 0x0C) samples_[RPM].reading.valid = false;
+        return false;
+    }
 
     // A zero or implausibly high ambient reading would invent boost.
     if (pid == 0x33 && (data[0] == 0 || data[0] > 120)) {
@@ -201,15 +223,32 @@ bool Telemetry::receive(uint8_t pid, const uint8_t* data, size_t len, uint32_t n
         value = word * 0.001f;
         break; // control module voltage
     case 0x04:
+    case 0x11:
         value = a * (100.0f / 255.0f);
         break;
+    case 0x0C:
+        value = word * 0.25f;
+        break;
+    case 0x0D:
+        value = static_cast<float>(a);
+        break;
+    case 0x0E:
+        value = a * 0.5f - 64.0f;
+        break; // timing advance relative to top dead center
+    case 0x10:
+        value = word * 0.01f;
+        break;
+    case 0x3C:
+        value = word * 0.1f - 40.0f;
+        break; // bank 1, sensor 1
     case 0x23:
         value = word * 0.1f;
         break; // 10 kPa per count -> bar gauge
     case 0x24:
     case 0x34:
+    case 0x44:
         value = word / 32768.0f;
-        break; // first word only, bank 1 sensor 1
+        break; // first word of measured or commanded equivalence ratio
     case 0x06:
     case 0x07:
         value = (a - 128.0f) * (100.0f / 128.0f);
@@ -221,7 +260,7 @@ bool Telemetry::receive(uint8_t pid, const uint8_t* data, size_t len, uint32_t n
     return true;
 }
 
-void Telemetry::demo(uint32_t nowMs, float throttle) {
+void Telemetry::demo(uint32_t nowMs, float throttle, float rpmLimit) {
     if (!simulating_) {
         reset();
         simulating_ = true;
@@ -231,6 +270,11 @@ void Telemetry::demo(uint32_t nowMs, float throttle) {
     const float load = pedal * pedal * (3.0f - 2.0f * pedal);
     const float pulse = std::sin(t * 2.2f);
     const float heat = std::sin(t * 0.31f);
+    // The automatic pedal sweep crosses the selected shift point. Holding
+    // full throttle keeps the light above threshold for visual testing.
+    const float limit = rpmLimit >= 1000 && rpmLimit <= 15000 ? rpmLimit : 6500.f;
+    const float rpm = 800 + (limit - 800) * load * (1.08f + 0.025f * pulse);
+    const float target = 1.0f - 0.14f * load;
     record(BOOST, -44 + 178 * load + 3 * pulse, nowMs);
     record(OIL, 102 + 5 * heat + 4 * load, nowMs);
     record(COOLANT, 96 + 4 * heat + 4 * load, nowMs);
@@ -238,9 +282,16 @@ void Telemetry::demo(uint32_t nowMs, float throttle) {
     record(VOLTAGE, 14.2f - 0.22f * load + 0.16f * pulse, nowMs);
     record(LOAD, 14 + 84 * load, nowMs);
     record(RAIL, 49 + 138 * load + 3 * pulse, nowMs);
-    record(LAMBDA, 1.0f - 0.14f * load + 0.018f * pulse, nowMs);
+    record(LAMBDA, target + 0.018f * pulse, nowMs);
     record(SHORT_TRIM, 3.3f * pulse - 1.6f * heat, nowMs);
     record(LONG_TRIM, 2.6f + 1.3f * heat, nowMs);
+    record(RPM, rpm, nowMs);
+    record(SPEED, std::fmin(255.f, (rpm - 800) * 0.019f), nowMs);
+    record(TIMING, 27 - 16 * load + 2 * pulse, nowMs);
+    record(THROTTLE, 100 * pedal, nowMs);
+    record(MAF, rpm / 60 * (0.2f + 1.78f * load), nowMs);
+    record(TARGET_LAMBDA, target, nowMs);
+    record(CATALYST, 640 + 40 * heat + 120 * load, nowMs);
 }
 
 } // namespace bm

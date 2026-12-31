@@ -21,6 +21,7 @@ class Transport {
     // Automatic sessions are gated on the exact ENET_WIFI SSID even with an IP.
     bool start(const char* ip, uint32_t nowMs, bool automatic = false);
     void stop();
+    void changeVehicle(Telemetry& telemetry);
     void poll(Telemetry& t, uint32_t nowMs, Gauge priority);
     bool connected() const { return live_; }
     unsigned joinRequests() const { return joins_; }
@@ -40,7 +41,7 @@ class Transport {
     uint32_t nextJoin_ = 0;
     unsigned joins_ = 0;
     int lastJoin_ = 0;
-    bool live_ = false, aliveDue_ = false, extended_ = false;
+    bool live_ = false, aliveDue_ = false, extended_ = false, discardReply_ = false;
     uint32_t manualIp_ = 0, deadline_ = 0, lastGood_ = 0, wifiCheck_ = 0;
     uint8_t attempts_ = 0, misses_ = 0, pending_ = 0xff;
     uint8_t rx_[1024]{}, tx_[10]{};

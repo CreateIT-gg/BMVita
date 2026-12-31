@@ -51,28 +51,21 @@ uint32_t payloadSize(const uint8_t* p) {
 
 // The only diagnostic packet this client can generate is one allowlisted
 // current-data read. No text commands, raw packet path, or ECU writes.
+constexpr uint8_t allowedPids[] = {0x00, 0x20, 0x40, 0x04, 0x05, 0x06, 0x07, 0x0b,
+                                   0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x23, 0x24,
+                                   0x33, 0x34, 0x3c, 0x42, 0x44, 0x5c};
+
 bool allowed(uint8_t pid) {
-    switch (pid) {
-    case 0x00:
-    case 0x20:
-    case 0x40:
-    case 0x04:
-    case 0x05:
-    case 0x06:
-    case 0x07:
-    case 0x0b:
-    case 0x0f:
-    case 0x23:
-    case 0x24:
-    case 0x33:
-    case 0x34:
-    case 0x42:
-    case 0x5c:
-        return true;
-    default:
-        return false;
-    }
+    for (auto code : allowedPids)
+        if (pid == code) return true;
+    return false;
 }
+
+// If even the support maps go unanswered, allow a single complete pass
+// including the last sensor. Leave one second for frame scheduling.
+constexpr size_t maxMisses = sizeof(allowedPids) / sizeof(allowedPids[0]);
+constexpr uint32_t requestTimeoutMs = 500;
+constexpr uint32_t silenceLimitMs = maxMisses * requestTimeoutMs + 1000;
 
 } // namespace
 
@@ -326,6 +319,16 @@ void Transport::connectTo(uint32_t ip, uint32_t now) {
     deadline_ = now + 3000;
 }
 
+void Transport::changeVehicle(Telemetry& telemetry) {
+    telemetry.reset();
+    if (state_ != State::Reading) return;
+    // Drain any outstanding request, including partially transmitted frames.
+    // Recheck capabilities on the same socket before displaying new values.
+    discardReply_ = pending_ != idlePid;
+    live_ = false;
+    status_ = "Checking sensors";
+}
+
 void Transport::poll(Telemetry& t, uint32_t now, Gauge priority) {
     if (state_ == State::Off) return;
     if (state_ == State::Retry) {
@@ -423,7 +426,8 @@ void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
         live_ = false;
         status_ = "Sensor data stale";
     }
-    if (misses_ >= 15 || now - lastGood_ >= 10000) return fail("No sensor reply", now);
+    if (misses_ >= maxMisses || now - lastGood_ >= silenceLimitMs)
+        return fail("No sensor reply", now);
 
     // Bound work to one nonblocking read and one write per rendered frame.
     // A TCP read can contain part of a frame, an ACK and data together, etc.
@@ -446,10 +450,10 @@ void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
         }
         // Acknowledgements do not contain sensor data. Only accept replies
         // from the engine to us while waiting on this particular PID.
-        if (control != 1 || bytes < 5 || p[6] != engine || p[7] != tester || pending_ == idlePid ||
+        if (control != 1 || bytes < 4 || p[6] != engine || p[7] != tester || pending_ == idlePid ||
             (length_ && tx_[5] == 1))
             continue;
-        if (p[8] == 0x7f && p[9] == 1) {
+        if (bytes >= 5 && p[8] == 0x7f && p[9] == 1) {
             if (p[10] == 0x78) {
                 // Grant the engine extra time once, never indefinitely.
                 if (!extended_) deadline_ = now + 1500;
@@ -461,7 +465,9 @@ void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
                 status_ = "Mode 01 unsupported";
                 return;
             }
-            ++misses_;
+            if (++misses_ >= maxMisses) return fail("No sensor reply", now);
+            pending_ = idlePid;
+        } else if (p[8] == 0x41 && p[9] == pending_ && discardReply_) {
             pending_ = idlePid;
         } else if (p[8] == 0x41 && p[9] == pending_ &&
                    t.receive(pending_, p + 10, bytes - 4, now)) {
@@ -502,8 +508,9 @@ void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
         memcpy(tx_, request, sizeof request);
         length_ = sizeof request;
         pending_ = pid;
+        discardReply_ = false;
         extended_ = false;
-        deadline_ = now + 500;
+        deadline_ = now + requestTimeoutMs;
     }
     if (!length_) return;
     const int sent = wire::write(fd_, tx_ + written_, length_ - written_);
@@ -511,7 +518,7 @@ void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
     if (sent <= 0) return fail("ENET disconnected", now);
     written_ += sent;
     if (written_ == length_) {
-        if (tx_[5] == 1) deadline_ = now + 500;
+        if (tx_[5] == 1) deadline_ = now + requestTimeoutMs;
         written_ = length_ = 0;
     }
 }

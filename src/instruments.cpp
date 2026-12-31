@@ -44,14 +44,32 @@ constexpr Instrument instruments[COUNT] = {
     {"FUEL RAIL", "Fuel rail gauge pressure", {"psi", 0, 4000, 8, 0, 0}, {"bar", 0, 250, 5, 0, 0}},
     {"LAMBDA", "Wideband equivalence ratio, sensor 1", lambda, lambda},
     {"SHORT TRIM", "Short-term fuel trim, bank 1", trim, trim},
-    {"LONG TRIM", "Long-term fuel trim, bank 1", trim, trim}};
-Range scale(Gauge g, bool metric) {
+    {"LONG TRIM", "Long-term fuel trim, bank 1", trim, trim},
+    {"TACH", "Engine speed", {"rpm", 0, 8000, 8, 0, 0}, {"rpm", 0, 8000, 8, 0, 0}},
+    {"SPEED", "Vehicle speed", {"mph", 0, 160, 8, 0, 0}, {"km/h", 0, 260, 10, 0, 0}},
+    {"TIMING",
+     "Ignition advance, cylinder 1",
+     {"\177", -20, 60, 8, 1, 0},
+     {"\177", -20, 60, 8, 1, 0}},
+    {"THROTTLE", "Absolute throttle position", pct, pct},
+    {"AIRFLOW", "Mass airflow", {"g/s", 0, 600, 6, 1, 0}, {"g/s", 0, 600, 6, 1, 0}},
+    {"TARGET", "Commanded equivalence ratio", lambda, lambda},
+    {"CAT TEMP",
+     "Catalyst, bank 1 sensor 1",
+     {"\177F", 0, 2200, 8, 0, 0},
+     {"\177C", 0, 1200, 6, 0, 0}}};
+Range scale(Gauge g, bool metric, int limit = 0) {
+    if (g == RPM && limit > 0) {
+        const int thousands = std::clamp((limit + 1999) / 1000, 5, 13);
+        return {"rpm", 0, thousands * 1000.f, thousands, 0, 0};
+    }
     return metric ? instruments[g].metric : instruments[g].us;
 }
 float units(Gauge g, bool metric, float x) {
     if (g == BOOST) return x * (metric ? 0.01f : 0.14503774f);
     if (!metric) {
-        if (g == OIL || g == COOLANT || g == INTAKE) return x * 1.8f + 32.f;
+        if (g == SPEED) return x * 0.621371192f;
+        if (g == OIL || g == COOLANT || g == INTAKE || g == CATALYST) return x * 1.8f + 32.f;
         if (g == RAIL) return x * 14.503774f;
     }
     return x;
@@ -197,8 +215,8 @@ void Dashboard::animate() {
             return;
         }
         if (!std::isfinite(shown)) shown = 0; // sweep up from rest
-        ease(shown, portion(scale(g, cfg.metric), units(g, cfg.metric, v.value)), m.smooth,
-             0.0004f);
+        ease(shown, portion(scale(g, cfg.metric, redline()), units(g, cfg.metric, v.value)),
+             m.smooth, 0.0004f);
     };
     for (int i = 0; i < COUNT; i++)
         follow(m.level[i], Gauge(i));
@@ -208,7 +226,7 @@ void Dashboard::animate() {
 // Largest size at which every value on the gauge's scale fits. Choosing it from
 // the scale keeps the readout from resizing as digits come and go.
 int Dashboard::fit(Gauge g, int size, int tracking, int limit) {
-    const auto r = scale(g, cfg.metric);
+    const auto r = scale(g, cfg.metric, redline());
     char ends[2][16];
     snprintf(ends[0], sizeof ends[0], "%.*f", r.precision, double(r.from));
     snprintf(ends[1], sizeof ends[1], "%.*f", r.precision, double(r.to));
@@ -227,7 +245,11 @@ void Dashboard::draw() {
     }
     animate();
     std::fill(p.pixels, p.pixels + W * H, black);
-    if (screen == Setup || screen == Address || screen == Exit)
+    if (screen == EditCar || screen == List)
+        carView();
+    else if (screen == Shift)
+        shiftView();
+    else if (screen == Setup || screen == Address || screen == Exit)
         garage();
     else if (screen == Arrange || cfg.layout == 1)
         grid();
@@ -264,7 +286,10 @@ void Dashboard::header() {
     stripe(p, 48, 34, a.main);
     p.label(74, 34, 23, "BM", white, LeftEdge, Display);
     p.label(74 + p.measure(23, "BM", Display), 34, 23, "Vita", a.main, LeftEdge, Display);
-    p.label(172, 35, 10, "COOPER S", muted, LeftEdge, Sans, 2);
+    // Preview the badge while browsing. Cancelling restores the saved model.
+    const char* model = (screen == EditCar || screen == List ? pick.car() : car()).model;
+    p.label(172, 35, 11, model, soft, LeftEdge, p.measure(11, model) > 132 ? Display : Sans, 0,
+            132);
     if (screen == Run) {
         const char* tabs[] = {"DRIVE", "GRID", "TRACE"};
         ease(motion.tab, 361 + 118.f * cfg.layout, motion.quick, 0.4f);
@@ -284,8 +309,12 @@ void Dashboard::header() {
         }
         p.box(x - 18, 54, 36, 3, 1, a.main, a.main);
     } else
-        p.label(cx, 34, 14, screen == Arrange ? "ARRANGE GAUGES" : "GARAGE", white, Center, Sans,
-                3);
+        p.label(cx, 34, 14,
+                screen == Arrange                       ? "ARRANGE GAUGES"
+                : screen == Shift                       ? "SHIFT LIGHT"
+                : (screen == EditCar || screen == List) ? "SELECT VEHICLE"
+                                                        : "GARAGE",
+                white, Center, Sans, 3);
     const char* status = demo ? "SIMULATOR" : transport.status();
     const Color c = demo ? a.main : transport.connected() ? a.alt : rgb(0xffb340);
     const int w = std::min(214, p.measure(11, status, Sans, 1));
@@ -310,16 +339,35 @@ void Dashboard::footer() {
                                            {'x', "", "Save"},
                                            {'o', "", "Cancel"}};
         static constexpr Hint leave[] = {{'x', "", "Close BMVita"}, {'o', "", "Return"}};
-        static constexpr Hint setup[] = {{'k', "D-PAD", "Change"},
-                                         {'x', "", "Choose"},
-                                         {'t', "", "Vita Settings"},
-                                         {'o', "", "Back"}};
-        const Hint* row = screen == Arrange   ? arrange
+        static constexpr Hint setup[] = {{'k', "D-PAD", "Change"}, {'x', "", "Choose"},
+                                         {'s', "", "Car"},         {'k', "R", "Shift light"},
+                                         {'t', "", "Settings"},    {'o', "", "Back"}};
+        static constexpr Hint carHints[] = {{'k', "D-PAD", "Edit"},
+                                            {'x', "", "List / apply"},
+                                            {'k', "L / R", "Chassis"},
+                                            {'k', "START", "Save"},
+                                            {'o', "", "Cancel"}};
+        static constexpr Hint listHints[] = {{'k', "D-PAD", "Browse"},
+                                             {'k', "L / R", "Jump"},
+                                             {'x', "", "Select"},
+                                             {'o', "", "Back"}};
+        static constexpr Hint shiftHints[] = {{'k', "D-PAD", "Edit"},
+                                              {'k', "L / R", "500 rpm"},
+                                              {'t', "", "Factory"},
+                                              {'k', "START", "Save"},
+                                              {'o', "", "Cancel"}};
+        const Hint* row = screen == EditCar   ? carHints
+                          : screen == List    ? listHints
+                          : screen == Shift   ? shiftHints
+                          : screen == Arrange ? arrange
                           : screen == Address ? address
                           : screen == Exit    ? leave
                                               : setup;
-        const int n = screen == Address ? 5 : screen == Exit ? 2 : 4;
-        constexpr int gap = 38;
+        const int n = screen == Setup                                               ? 6
+                      : (screen == EditCar || screen == Shift || screen == Address) ? 5
+                      : screen == Exit                                              ? 2
+                                                                                    : 4;
+        const int gap = n >= 5 ? 29 : 38;
         int width = -gap;
         for (int i = 0; i < n; i++)
             width += gap + hint(p, 0, row[i].key, row[i].name, row[i].label, false);
@@ -388,6 +436,45 @@ void Dashboard::icon(Gauge g, int x, int y, Color c) {
         l(9, 3, 9, -4);
         l(9, -4, 6, -6);
         break;
+    case RPM:
+    case SPEED:
+        p.ring(x, y, 8.5f, 1.7f, c);
+        l(-1, 2, g == RPM ? 5 : -4, -4);
+        p.disc(x, y + 1, 1.8f, c);
+        for (int i = -7; i <= 7; i += 7)
+            l(i, 6, i, 8);
+        break;
+    case TIMING:
+        l(2, -10, -6, 1);
+        l(-6, 1, 2, 1);
+        l(2, 1, -3, 10);
+        l(-3, 10, 7, -2);
+        l(7, -2, 0, -2);
+        l(0, -2, 2, -10);
+        break;
+    case THROTTLE:
+        p.ring(x, y, 8, 2, c);
+        l(-7, 7, 7, -7);
+        p.disc(x, y, 2, c);
+        break;
+    case MAF:
+        for (int i = -1; i < 2; i++) {
+            l(-10, i * 6, 5 - abs(i) * 5, i * 6);
+            l(6 - abs(i) * 5, i * 6, 3 - abs(i) * 5, i * 6 - 2);
+        }
+        l(9, -8, 9, 8);
+        break;
+    case CATALYST:
+        l(-11, 0, -7, 0);
+        l(7, 0, 11, 0);
+        l(-7, -5, 7, -5);
+        l(7, 5, -7, 5);
+        for (int i = -6; i <= 6; i += 4)
+            l(i, -5, i, 5);
+        break;
+    case TARGET_LAMBDA:
+        l(-10, 9, 8, 9);
+        [[fallthrough]];
     case LAMBDA:
         l(-6, -9, -3, -9);
         l(-3, -9, 6, 8);
@@ -416,7 +503,7 @@ void Dashboard::icon(Gauge g, int x, int y, Color c) {
 void Dashboard::graph(Gauge g, int x, int y, int w, int h, Color c, bool large) {
     const auto& s = series[g];
     const int n = large ? Series::N : 60;
-    const auto r = scale(g, cfg.metric);
+    const auto r = scale(g, cfg.metric, redline());
     const auto live = data.get(g);
     float lo = r.from, hi = r.to;
     if (!large) {
@@ -495,12 +582,18 @@ void Dashboard::graph(Gauge g, int x, int y, int w, int h, Color c, bool large) 
 
 void Dashboard::face(Gauge g) {
     const auto& a = palettes[cfg.theme];
-    auto r = scale(g, cfg.metric);
+    auto r = scale(g, cfg.metric, redline());
     auto v = data.get(g);
     const int id = int(g) + (cfg.metric ? COUNT : 0);
+    const int limit = g == RPM ? redline() : 0;
     if (cachedDial != id) {
+        const float redAt = limit * 65535.f / r.to;
         for (int i = 0; i < arcSize; i++)
-            if (arc[i].band) p.pixels[arc[i].at] = mix(p.pixels[arc[i].at], track, arc[i].band);
+            if (arc[i].band) {
+                const bool isRed = limit && arc[i].along >= redAt;
+                p.pixels[arc[i].at] =
+                    mix(p.pixels[arc[i].at], isRed ? rgb(0x971328) : track, arc[i].band);
+            }
         for (int i = 0; i <= r.divisions * 5; i++) {
             float t = float(i) / (r.divisions * 5);
             bool major = i % 5 == 0;
@@ -510,11 +603,13 @@ void Dashboard::face(Gauge g) {
                 char number[16];
                 snprintf(number, sizeof number, "%.*f", r.scaleDigits,
                          (double)(r.from + (r.to - r.from) * t));
+                if (g == RPM) snprintf(number, sizeof number, "%d", i / 5);
                 p.label(cx + int(139 * ray.x), cy + int(139 * ray.y), 13, number, muted, Center,
                         Display, 0, 49);
             }
         }
-        p.label(cx, cy - 78, 13, instruments[g].name, soft, Center, Sans, 3, 176);
+        p.label(cx, cy - 78, 13, g == RPM ? "TACH  x1000" : instruments[g].name, soft, Center, Sans,
+                3, 176);
         p.label(cx, cy + 76, 17, r.unit, a.main, Center, Sans, 1);
         for (int j = 0; j < 400; j++)
             memcpy(dial + 400 * j, p.pixels + (cy - 200 + j) * W + cx - 200, 400 * sizeof(Color));
@@ -529,6 +624,10 @@ void Dashboard::face(Gauge g) {
         for (int i = 0; i < 256; i++)
             ramp[i] = i < 140 ? mix(mix(black, a.main, 120), a.main, i * 255 / 140)
                               : mix(a.main, a.hot, (i - 140) * 255 / 115);
+        if (limit) {
+            for (int i = 0; i < 256; i++)
+                if (i * r.to / 255.f >= limit) ramp[i] = rgb(0xff202d);
+        }
         // Light the band up to the needle. Its halo builds toward the tip.
         const int tip = int(t * 65535), edge = 79; // table units per pixel of arc
         const int build = 65536 / std::max(tip, 1);
@@ -553,6 +652,10 @@ void Dashboard::face(Gauge g) {
     }
     p.label(cx, cy, fit(g, 96, -2, 206), Number(g, cfg.metric, v.value, v.valid).str, white, Center,
             Display, -2, 206);
+    if (limit) {
+        Ray boundary(portion(r, float(limit)));
+        boundary.mark(p, 170, 195, 3, rgb(0xff2040));
+    }
     if (v.valid) {
         p.label(cx, cy + 132, 10, "PEAK", muted, Center, Sans, 2);
         p.label(cx, cy + 159, 24, Number(g, cfg.metric, v.high).str, white, Center, Display);
@@ -571,7 +674,7 @@ void Dashboard::drive() {
         int x = i < 2 ? 28 : 716, y = 92 + 192 * (i % 2);
         Gauge g = cfg.slots[i + 1];
         auto v = data.get(g);
-        auto r = scale(g, cfg.metric);
+        auto r = scale(g, cfg.metric, redline());
         icon(g, x + 12, y + 24, a.alt);
         p.label(x + 34, y + 24, 12, instruments[g].name, soft, LeftEdge, Sans, 2, 180);
         auto val = Number(g, cfg.metric, v.value, v.valid);
@@ -608,46 +711,53 @@ void Dashboard::grid() {
             p.label(160 + 160 * i, 94, 13, slots[i], mix(muted, black, int(255 * near)), Center);
         }
     }
-    int top = edit ? 123 : 85, step = (474 - top + 1) / 2, h = step - 10;
-    // The highlight glides between cells. The selection itself is immediate.
-    ease(motion.x, 26 + 184.f * (cursor % 5), motion.quick, 0.4f);
-    ease(motion.y, top + float(step) * (cursor / 5), motion.quick, 0.4f);
-    panel(p, int(lroundf(motion.x)), int(lroundf(motion.y)), 172, h, a.main,
-          mix(black, a.main, 26));
-    auto room = [&](Gauge g) { return 134 - p.measure(13, scale(g, cfg.metric).unit); };
-    int size = 44; // shared, so every cell matches
-    for (int i = 0; i < COUNT; i++)
-        size = fit(Gauge(i), size, -1, room(Gauge(i)));
+    const int top = edit ? 123 : 83, step = (476 - top) / gridRows, h = step - 8, w = gridWidth - 8;
+    ease(motion.x, gridLeft + 4.f + gridWidth * (cursor % gridColumns), motion.quick, 0.4f);
+    ease(motion.y, top + float(step) * (cursor / gridColumns), motion.quick, 0.4f);
+    panel(p, int(lroundf(motion.x)), int(lroundf(motion.y)), w, h, a.main, mix(black, a.main, 26));
     for (int i = 0; i < COUNT; i++) {
         Gauge g = Gauge(i);
         auto v = data.get(g);
-        auto r = scale(g, cfg.metric);
-        int x = 26 + (i % 5) * 184 + 16, y = top + (i / 5) * step;
-        Color c = i == cursor ? a.main : a.alt;
-        icon(g, x + 11, y + 30, c);
-        p.label(x + 30, y + 30, 11, instruments[g].name, soft, LeftEdge, Sans, 1, 116);
+        auto r = scale(g, cfg.metric, redline());
+        int x = gridLeft + 4 + (i % gridColumns) * gridWidth + 10,
+            y = top + (i / gridColumns) * step;
+        Color color = i == cursor ? a.main : a.alt;
+        icon(g, x + 11, y + 23, color);
+        p.label(x + 28, y + 23, 10, instruments[g].name, soft, LeftEdge, Sans, 0, 98);
         auto val = Number(g, cfg.metric, v.value, v.valid);
-        int sz = size;
-        while (sz > 22 && p.measure(sz, val.str, Display, -1) > room(g))
-            sz--;
-        const int mid = y + h / 2 + 2;
+        int mid = y + h / 2 + 3, room = 116 - p.measure(11, r.unit);
+        int sz = fit(g, edit ? 31 : 35, -1, room);
+        while (sz > 17 && p.measure(sz, val.str, Display, -1) > room)
+            --sz;
         p.label(x, mid, sz, val.str, white, LeftEdge, Display, -1);
-        p.label(x + 7 + p.measure(sz, val.str, Display, -1), mid + sz / 2 - 6, 13, r.unit, muted);
+        p.label(x + 7 + p.measure(sz, val.str, Display, -1), mid + sz / 2 - 5, 11, r.unit, muted);
         if (!v.valid)
-            p.label(x, y + h - 30, 10, data.supported(g) ? "NO DATA" : "UNAVAILABLE", muted,
+            p.label(x, y + h - 19, 9, data.supported(g) ? "NO DATA" : "UNAVAILABLE", muted,
                     LeftEdge, Sans, 1);
         else {
-            p.box(x, y + h - 33, 140, 6, 3, track, track);
-            p.box(x, y + h - 33, 6 + int(lroundf(134 * motion.level[g])), 6, 3, c, c);
+            p.box(x, y + h - 20, 122, 5, 2, track, track);
+            p.box(x, y + h - 20, 5 + int(lroundf(117 * motion.level[g])), 5, 2, color, color);
         }
     }
+    // The eighteenth position is dedicated to the active model's RPM cue.
+    const int x = gridLeft + 4 + 5 * gridWidth, y = top + step * 2;
+    panel(p, x, y, w, h, hairline);
+    const int mid = x + w / 2;
+    p.label(mid, y + 23, 10, "SHIFT LIGHT", soft, Center, Sans, 1);
+    char text[20];
+    if (cfg.shift && redline())
+        snprintf(text, sizeof text, "%d", redline());
+    else
+        snprintf(text, sizeof text, "%s", cfg.shift ? "SET RPM" : "OFF");
+    p.label(mid, y + h / 2 + 2, edit ? 26 : 29, text, a.main, Center, Display, 0, 124);
+    p.label(mid, y + h - 18, 9, edit ? "RPM" : "TAP TO EDIT", muted, Center, Sans, 1);
 }
 
 void Dashboard::trace() {
     const auto& a = palettes[cfg.theme];
     Gauge g = cfg.slots[0];
     auto v = data.get(g);
-    auto r = scale(g, cfg.metric);
+    auto r = scale(g, cfg.metric, redline());
     icon(g, 40, 106, a.main);
     p.label(64, 106, 20, instruments[g].name, white, LeftEdge, Sans, 2);
     p.label(28, 146, 13, instruments[g].caption, muted, LeftEdge, Sans, 0, 340);
@@ -736,6 +846,31 @@ void Dashboard::garage() {
             p.line(564, y + 24, 568, y + 20, 2, a.main);
         }
     }
+    carCard(car(), cfg.year);
+    char value[40];
+    const char* mode[] = {"Off", "Glow", "Pulse"};
+    if (redline())
+        snprintf(value, sizeof value, "%s  /  %d rpm", mode[cfg.shift], redline());
+    else
+        snprintf(value, sizeof value, "%s", cfg.shift ? "Set RPM" : "Off");
+    panel(p, 612, 345, 320, 52, hairline);
+    p.label(626, 371, 12, "Shift light", soft);
+    p.label(912, 371, 13, value, a.main, RightEdge, Sans, 0, 190);
+    const char* help[garageRows][2] = {
+        {"Save ENET_WIFI in Vita Settings.", "Park before connecting."},
+        {"Press Triangle on the dashboard", "to cycle colors."},
+        {"US uses psi, mph and Fahrenheit.", "Metric uses bar, km/h and Celsius."},
+        {"Charts show the last 12 seconds.", "Segments follow the dial range."},
+        {"Auto finds the adapter address.", "Startup checks for ENET_WIFI."},
+        {"Set the adapter IP in simulator", "mode to use a manual gateway."},
+        {"Auto waits for ENET_WIFI.", "Simulator stays offline."},
+        {"Restart the peak readings.", "Trace history stays intact."},
+        {"Save settings and disconnect", "from the ENET adapter."}};
+    for (int i = 0; i < 2; i++)
+        p.label(614, 426 + 26 * i, 12, help[row][i], muted, LeftEdge, Sans, 0, 316);
+}
+
+void Dashboard::carArt() {
     if (artLoaded) {
         for (int j = 0; j < 172; j++)
             memcpy(p.pixels + (92 + j) * W + 612, art + 320 * j, 320 * 4);
@@ -751,30 +886,123 @@ void Dashboard::garage() {
                         p.pixel(px, py, black, off);
             }
     }
-    p.label(614, 297, 18, "MINI COOPER S", white, LeftEdge, Display, 2);
-    p.label(930, 297, 12, "2019", a.main, RightEdge, Sans, 1);
-    p.rect(614, 322, 316, 1, hairline);
-    const char* help[garageRows][4] = {
-        {"Park before connecting.", "Save ENET_WIFI once in", "Vita Settings. Press Triangle",
-         "to open Settings."},
-        {"Choose a color palette.", "Press Triangle to cycle themes", "from any dashboard view.",
-         ""},
-        {"US uses psi and Fahrenheit.", "Metric uses bar and Celsius.",
-         "Changes apply to all gauges.", ""},
-        {"Mini charts show the last 12s", "with an adaptive vertical scale.",
-         "Segments use the dial range.", ""},
-        {"Auto finds the adapter IP.", "Manual uses a saved gateway.", "On launch both require",
-         "the exact name ENET_WIFI."},
-        {"Use a known gateway address.", "The initial IP is an example.",
-         "Change it in simulator mode.", ""},
-        {"Choose the next launch mode.", "Auto waits for ENET_WIFI", "and reads available gauges.",
-         "Simulator stays offline."},
-        {"Start tracking highs and lows", "from the current readings.",
-         "The trace history stays intact.", ""},
-        {"Save your dashboard settings", "and stop any ENET connection.",
-         "The launch mode is saved.", ""}};
-    for (int i = 0; i < 4; i++)
-        p.label(614, 348 + 29 * i, 13, help[row][i], i == 0 ? white : muted, LeftEdge, Sans, 0,
-                316);
+}
+
+void Dashboard::carCard(const Vehicle& v, int year) {
+    const auto& a = palettes[cfg.theme];
+    carArt();
+    char text[64];
+    snprintf(text, sizeof text, "%s   /   %s   %s", v.make, v.chassis, v.bodyName());
+    p.label(614, 286, 11, text, soft, LeftEdge, Sans, 1, 250);
+    snprintf(text, sizeof text, "%d", year);
+    p.label(930, 286, 13, text, a.main, RightEdge, Sans, 1);
+    p.label(614, 318, 23, v.model, white, LeftEdge, Display, 0, screen == Setup ? 250 : 316);
+    if (screen == Setup) p.label(930, 318, 12, "Edit", a.main, RightEdge);
+}
+
+namespace {
+void arrows(Paint& p, int y, Color c) {
+    for (int d : {-1, 1}) {
+        const int x = 302 + 247 * d;
+        for (int t : {-1, 1})
+            p.line(x, y, x - d * 6, y + t * 6, 2.4f, c);
+    }
+}
+void applyButton(Paint& p, int y, Color accent, bool selected, const char* label) {
+    panel(p, 30, y, 544, 62, accent, selected ? accent : mix(black, accent, 29));
+    p.label(302, y + 31, 15, label, selected ? black : accent, Center, Sans, 1);
+}
+void detail(Paint& p, int y, const char* label, const char* value, Color c) {
+    p.label(614, y, 12, label, muted);
+    p.label(930, y, 14, value, c, RightEdge, Sans, 0, 166);
+}
+} // namespace
+
+void Dashboard::carView() {
+    const auto& a = palettes[cfg.theme];
+    const auto& v = pick.car();
+    carCard(v, pick.year);
+    char text[64];
+    snprintf(text, sizeof text, "%d - %d", v.first, v.last);
+    detail(p, 365, "Model years", text, white);
+    const int factory = v.referenceRpm(pick.year);
+    if (factory) snprintf(text, sizeof text, "%d rpm", factory);
+    detail(p, 402, "Stock redline", factory ? text : "Unverified", factory ? a.alt : muted);
+    p.label(614, 448, 12, "One dashboard per model and chassis.", muted, LeftEdge, Sans, 0, 316);
+    constexpr const char* names[] = {"Manufacturer", "Chassis", "Model", "Model year"};
+    if (screen == List) {
+        const int n = pick.options(field);
+        const int start = 3 - std::min(3, (n - 1) / 2);
+        p.label(44, 90, 17, names[field], white);
+        snprintf(text, sizeof text, "%d %s", n, n == 1 ? "choice" : "choices");
+        p.label(556, 90, 12, text, muted, RightEdge);
+        for (int i = start; i < 7 && i < start + n; i++) {
+            Selection sample = pick;
+            sample.step(field, i - 3);
+            sample.format(field, text);
+            const int y = 123 + 48 * i;
+            if (i == 3) {
+                panel(p, 30, y, 544, 46, a.main, mix(black, a.main, 32));
+                arrows(p, y + 23, a.main);
+            }
+            p.label(302, y + 23, i == 3 ? 18 : 15, text, i == 3 ? white : soft, Center, Sans, 0,
+                    440);
+        }
+        return;
+    }
+
+    p.label(44, 88, 10, "VEHICLE DETAILS", muted, LeftEdge, Sans, 2);
+    for (int i = 0; i < 4; i++) {
+        pick.format(i, text);
+        const int y = fieldStart + fieldStep * i;
+        const bool active = i == field;
+        panel(p, 30, y, 544, 55, active ? a.main : hairline,
+              active ? mix(black, a.main, 28) : black);
+        arrows(p, y + 27, active ? a.main : muted);
+        p.label(84, y + 27, 12, names[i], active ? a.main : muted);
+        p.label(518, y + 27, 16, text, active ? white : soft, RightEdge, Sans, 0, 300);
+    }
+    applyButton(p, 385, a.main, field == 4, "Load dashboard");
+}
+
+void Dashboard::shiftView() {
+    const auto& a = palettes[cfg.theme];
+    const int factory = car().referenceRpm(cfg.year), limit = editLimit ? editLimit : factory;
+    carCard(car(), cfg.year);
+    char value[32];
+    if (factory) snprintf(value, sizeof value, "%d rpm", factory);
+    detail(p, 365, "Stock redline", factory ? value : "Unverified", factory ? white : muted);
+    if (limit) snprintf(value, sizeof value, "%d rpm", int(limit * 0.8f));
+    detail(p, 401, "Glow starts", !editMode ? "Off" : limit ? value : "Set RPM", a.alt);
+    p.label(614, 448, 12,
+            limit ? "Display only. No change to the ECU." : "No warning until you set a redline.",
+            muted, LeftEdge, Sans, 0, 316);
+
+    p.label(44, 106, 11, "REDLINE", soft, LeftEdge, Sans, 2);
+    p.label(560, 106, 13,
+            editLimit ? "Custom"
+            : factory ? "Factory"
+                      : "Manual only",
+            a.main, RightEdge);
+    panel(p, 30, 139, 544, 98, shiftRow == 0 ? a.main : hairline,
+          shiftRow == 0 ? mix(black, a.main, 24) : black);
+    arrows(p, 188, shiftRow == 0 ? a.main : muted);
+    if (limit) snprintf(value, sizeof value, "%d", limit);
+    p.label(302, 188, 48, limit ? value : "--", white, Center, Display);
+    p.label(456, 204, 14, "rpm", soft, Center);
+
+    const char* modes[] = {"Off", "Glow", "Pulse"};
+    for (int i = 0; i < 3; i++) {
+        const int x = 32 + i * 180;
+        const bool active = i == editMode, focused = active && shiftRow == 1;
+        panel(p, x, 255, 176, 58, active ? a.main : hairline,
+              focused  ? a.main
+              : active ? mix(black, a.main, 40)
+                       : black);
+        p.label(x + 88, 284, 15, modes[i], focused ? black : active ? a.main : muted, Center);
+    }
+    p.label(302, 351, 14, factory ? "Restore factory redline" : "Clear custom redline", soft,
+            Center);
+    applyButton(p, 392, a.main, shiftRow == 2, "Save for this model");
 }
 } // namespace bm

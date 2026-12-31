@@ -8,11 +8,11 @@ if(NOT BMVITA_HOST AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     endif()
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE FILEPATH "Vita toolchain")
 endif()
-project(BMVita VERSION 0.2.1 LANGUAGES C CXX)
+project(BMVita VERSION 0.3.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(DASHBOARD src/dashboard.cpp src/instruments.cpp src/paint.cpp
+set(DASHBOARD src/dashboard.cpp src/instruments.cpp src/paint.cpp src/garage.cpp src/vehicle.cpp src/shift.cpp
               src/telemetry.cpp src/transport.cpp src/settings.cpp)
 add_compile_options(-Wall -Wextra -fno-exceptions -fno-rtti)
 include_directories(src)
@@ -26,7 +26,9 @@ if(BMVITA_HOST)
     add_executable(settings_test tests/settings_test.cpp src/settings.cpp)
     add_executable(dashboard_test tests/dashboard_test.cpp)
     target_link_libraries(dashboard_test PRIVATE dashboard)
-    foreach(suite telemetry transport settings dashboard)
+    add_executable(shift_test tests/shift_test.cpp src/shift.cpp src/paint.cpp)
+    add_executable(vehicle_test tests/vehicle_test.cpp src/vehicle.cpp)
+    foreach(suite telemetry transport settings dashboard shift vehicle)
         target_compile_options(${suite}_test PRIVATE -UNDEBUG)
         add_test(NAME ${suite} COMMAND ${suite}_test WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     endforeach()
@@ -51,7 +53,7 @@ else()
         SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceAppMgr_stub SceSysmodule_stub m)
     vita_create_self(eboot.bin bmvita)
     vita_create_vpk(BMVita.vpk BMVITA001 eboot.bin
-        VERSION "00.21" NAME "BMVita"
+        VERSION "00.30" NAME "BMVita"
         FILE assets/icon0.png sce_sys/icon0.png
         FILE assets/bg.png sce_sys/livearea/contents/bg.png
         FILE assets/startup.png sce_sys/livearea/contents/startup.png
@@ -60,5 +62,5 @@ else()
         FILE assets/BarlowCondensed-Bold.ttf assets/BarlowCondensed-Bold.ttf
         FILE assets/barlow-OFL.txt assets/barlow-OFL.txt
         FILE assets/barlowcondensed-OFL.txt assets/barlowcondensed-OFL.txt
-        FILE assets/garage.rgba assets/garage.rgba)
+        FILE assets/cars.bin assets/cars.bin)
 endif()

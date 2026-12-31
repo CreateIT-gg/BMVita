@@ -51,6 +51,113 @@ static void launchPreference() {
     assert(unlink(path.c_str()) == 0 && rmdir(folder) == 0);
 }
 
+static void modelDashboards() {
+    char folder[] = "/tmp/bmvita-garage-XXXXXX";
+    assert(mkdtemp(folder));
+    const auto path = std::string(folder) + "/settings.ini";
+    static Dashboard app;
+    assert(app.init(path.c_str(), Launch::Simulator));
+    auto input = [&](uint32_t key = 0, int x = -1, int y = -1, float pedal = 0.f) {
+        now += 100;
+        assert(app.frame(now, Input{key, x, y, pedal}, pixels));
+    };
+    const auto& conf = app.settings();
+    // Full throttle should light the edges even without a tach on screen.
+    assert(app.redline() == 6500 && conf.shift == 2 && !conf.rpmLimit);
+    input(0, -1, -1, 1.f);
+    assert(pixels[0] != rgb(0));
+    input();
+    assert(pixels[0] == rgb(0));
+    // Every grid cell can be selected, including the shorter last row.
+    for (int i = 0; i < COUNT; ++i) {
+        input(Square);
+        input(0, 100 + (i % 6) * 152, 145 + (i / 6) * 131);
+        assert(conf.layout == 0 && conf.slots[0] == i);
+    }
+    // The shift shortcut is separate from the 17 assignable gauges.
+    input(Square);
+    input(0, 860, 419);
+    input(Left);
+    input(Circle);
+    assert(app.redline() == 6500 && conf.layout == 1);
+    input(0, 860, 419);
+    input(Right);
+    input(Start);
+    assert(app.redline() == 6550 && conf.layout == 1);
+    input(0, 860, 419);
+    input(Triangle);
+    input(Start);
+    input(Circle);
+    input(Cross);
+    input(0, 702, 295);
+    assert(conf.slots[0] == RPM);
+    input(Triangle);
+    input(Start);
+    input(0, 812, 375);
+    input(Right);
+    input(R);
+    input(Down);
+    input(Left);
+    input(Start);
+    assert(app.redline() == 7050 && conf.shift == 1 && conf.theme == 1);
+    // A cancelled list followed by a cancelled editor leaves the model alone.
+    input(Square);
+    input(Cross);
+    input(Down);
+    input(Circle);
+    input(Circle);
+    assert(app.redline() == 7050 && conf.slots[0] == RPM);
+    input(0, 835, 192); // open vehicle
+    input(0, 300, 259); // list of models
+    input(0, 300, 383); // two forward to JCW
+    input(0, 330, 419);
+    assert(std::string(conf.vehicle) == "MINI-F54-John_Cooper_Works_ALL4");
+    assert(!app.redline() && conf.theme == 0 && conf.slots[0] == BOOST);
+    input(Circle);
+    input(0, -1, -1, 1.f);
+    assert(pixels[0] == rgb(0)); // unknown limit never guesses
+    input(Start);
+    input(R);
+    input(Right);
+    input(R);
+    input(0, 450, 186);
+    input(0, 65, 287);
+    input(0, 246, 428);
+    assert(conf.rpmLimit == 2550 && conf.shift == 0);
+    input(Square);
+    input(Down);
+    input(Down);
+    input(Left);
+    input(Left);
+    input(Start);
+    assert(conf.rpmLimit == 7050 && conf.shift == 1 && conf.theme == 1 && conf.slots[0] == RPM);
+    input(R);
+    input(Triangle);
+    input(Circle);
+    assert(conf.rpmLimit == 7050);
+    input(R);
+    input(Triangle);
+    input(Start);
+    assert(app.redline() == 6500 && conf.rpmLimit == 0);
+    input(Square);
+    input(Up);
+    input(Up);
+    input(Right);
+    input(Start);
+    assert(conf.year == 2020 && conf.slots[0] == RPM && app.redline() == 0);
+    input(Square);
+    input(Right);
+    input(Start);
+    assert(std::string(app.car().make) == "BMW" && conf.slots[0] == BOOST);
+    app.shutdown();
+    Settings disk;
+    assert(disk.load(path.c_str()) && std::string(disk.vehicle) == conf.vehicle);
+    assert(disk.selectVehicle(path.c_str(), "MINI-F54-Cooper_S", 2019));
+    assert(disk.slots[0] == RPM && disk.shift == 1 && disk.rpmLimit == 0);
+    assert(unlink((path + ".bak").c_str()) == 0);
+    assert(unlink(path.c_str()) == 0 && rmdir(folder) == 0);
+}
+
 int main() {
     assert(dashboard.init(nullptr, bm::Launch::Simulator));
     auto& s = dashboard.settings();
@@ -66,11 +173,14 @@ int main() {
     step(R);
     step(Down);
     step(Cross);
-    assert(s.slots[1] == LOAD && s.slots[0] == OIL);
+    assert(s.slots[1] == RAIL && s.slots[0] == OIL);
     step(Square);
-    step(0, 900, 420);
+    step(0, 556, 280);
     assert(s.layout == 0 && s.slots[0] == LONG_TRIM);
     step(R);
+    assert(s.slots[0] == RPM);
+    step(Square);
+    step(0, 70, 140);
     assert(s.slots[0] == BOOST);
     step(Square);
     step(Right);
@@ -128,5 +238,6 @@ int main() {
     assert(!dashboard.frame(now, Input{Cross}, pixels));
     dashboard.shutdown();
     launchPreference();
+    modelDashboards();
     puts("Dashboard controls and demo isolation passed.");
 }

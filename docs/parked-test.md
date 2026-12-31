@@ -1,6 +1,6 @@
 # Automatic ENET startup · parked test
 
-**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S, generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Physical testing is pending. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
+**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S Clubman (F54), generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.0 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
 
 ## Save the adapter once
 
@@ -8,6 +8,12 @@
 2. On the Vita, open **Settings → Network → Wi-Fi Settings**, turn on Wi-Fi and select your own `ENET_WIFI` access point. Skip this step if it is already saved. The adapter does not need internet access.
 3. Launch BMVita with **On launch** set to **Auto ENET_WIFI**, the default for new installations and upgrades from 0.1.0. Do not press any buttons. Look for **Finding ENET**, **Checking sensors** and **ENET connected**. Some states may pass quickly.
 4. Use **Grid** to check individual readings. Dashes mean BMVita has no fresh value. Compare readings against a trusted instrument before relying on them. A stationary test is enough to evaluate connectivity.
+
+## Check the new gauges and shift light
+
+With the car stationary, open Grid and check which of the seven new channels have data. Speed can show zero and RPM can be zero with the engine stopped. The catalyst temperature and commanded mixture channels depend on ECU support. The local report lists the names of responding channels.
+
+Use **Garage → Data source → Use simulator** to try the shift light. In Garage press **R**, check the selected redline and choose **Pulse**. Press **Start** to save and **Circle** to return to the dashboard. Confirm **SIMULATOR** at the top, then push the left stick up. The edge should glow, turn red and pulse. Release the stick to resume the demo. No engine revving is needed.
 
 ## Test the next launch
 

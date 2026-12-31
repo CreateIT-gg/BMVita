@@ -16,11 +16,19 @@ enum Gauge : int {
     LAMBDA,
     SHORT_TRIM,
     LONG_TRIM,
+    RPM,
+    SPEED,
+    TIMING,
+    THROTTLE,
+    MAF,
+    TARGET_LAMBDA,
+    CATALYST,
     COUNT
 };
 
 // Gauge units, in enum order: kPa relative to ambient, °C, °C, °C, V,
-// %, bar gauge, lambda, % and %. Check valid before displaying value.
+// %, bar gauge, lambda, %, %, rev/min, km/h, °BTDC, %, g/s, lambda, °C.
+// Check valid before displaying value.
 struct Reading {
     float value = 0;
     float low = 0;
@@ -32,9 +40,12 @@ class Telemetry {
   public:
     void reset();
     void clearPeaks();
-    void demo(uint32_t nowMs, float throttle);
+    void demo(uint32_t nowMs, float throttle, float rpmLimit = 6500.f);
     void tick(uint32_t nowMs);
     Reading get(Gauge g) const;
+    // The shift light needs more recent data than a passive gauge.
+    void prioritizeRpm(bool enabled) { rpmPriority_ = enabled; }
+    bool freshRpm(uint32_t nowMs) const;
 
     // Call only when ready to send. 0xFF means idle. 0x00 queries supported PIDs.
     uint8_t nextPid(uint32_t nowMs, Gauge priority = BOOST);
@@ -69,10 +80,11 @@ class Telemetry {
     Pressure manifold_{}, barometer_{};
     uint32_t supported_[3]{};
     bool known_[3]{};
-    Query queries_[15]{};
+    Query queries_[COUNT + 5]{}; // three maps, BARO and alternate wideband format
     uint32_t lastSend_ = 0;
     bool sentAny_ = false;
     bool simulating_ = false;
+    bool rpmPriority_ = false;
 };
 
 } // namespace bm

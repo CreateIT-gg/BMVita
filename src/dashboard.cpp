@@ -32,15 +32,16 @@ bool Dashboard::init(const char* settingsPath, Launch mode) {
         s.clear();
     for (int i = 0; i < COUNT; i++)
         motion.level[i] = motion.low[i] = motion.high[i] = NAN;
-#ifdef __vita__
-    FILE* artFile = fopen("app0:assets/garage.rgba", "rb");
-#else
-    FILE* artFile = fopen("assets/garage.rgba", "rb");
-#endif
-    if (artFile) {
-        artLoaded = fread(art, sizeof art, 1, artFile) == 1;
-        fclose(artFile);
+    current = findVehicle(cfg.vehicle);
+    if (current < 0) {
+        current = defaultVehicle();
+        if (current < 0) return false;
+        car().key(cfg.vehicle);
+        cfg.year = 2019;
+        cfg.rpmLimit = 0;
     }
+    cfg.year = std::clamp(cfg.year, car().first, car().last);
+    loadArt(current);
     if (!p.init()) return false;
     // Arm before frame zero, so a live launch cannot display even one
     // simulator reading. The desktop preview opts into offline simulation.
@@ -106,8 +107,9 @@ void Dashboard::switchSource(bool automatic) {
 }
 void Dashboard::report() {
 #ifdef __vita__
-    constexpr const char* names[COUNT] = {"boost", "oil",  "coolant", "intake", "voltage",
-                                          "load",  "rail", "lambda",  "stft",   "ltft"};
+    constexpr const char* names[COUNT] = {
+        "boost", "oil", "coolant", "intake", "voltage",  "load", "rail",          "lambda",  "stft",
+        "ltft",  "rpm", "speed",   "timing", "throttle", "maf",  "target_lambda", "catalyst"};
     unsigned available = seen;
     for (int i = 0; i < COUNT; i++)
         if (data.get(Gauge(i)).valid) available |= 1u << i;
@@ -135,7 +137,7 @@ void Dashboard::report() {
         return;
     }
     if (!reportLines)
-        fprintf(f, "BMVita 0.2.1  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
+        fprintf(f, "BMVita 0.3.0  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
                 automaticSession ? "startup" : "manual start", cfg.manual ? "manual" : "automatic");
     fprintf(f, "%lu  %s  |", static_cast<unsigned long>(now - sessionStart), status);
     for (int i = 0; i < COUNT; i++)
@@ -157,6 +159,14 @@ void Dashboard::resetPeaks() {
 bool Dashboard::input(Input in) {
     uint32_t k = in.pressed;
     const int x = in.x, y = in.y;
+    if (screen == EditCar || screen == List) {
+        carInput(in);
+        return true;
+    }
+    if (screen == Shift) {
+        shiftInput(in);
+        return true;
+    }
     if (screen == Exit) {
         if (k & Cross) return false;
         if (k & (Start | Circle)) screen = Setup;
@@ -190,6 +200,14 @@ bool Dashboard::input(Input in) {
         return true;
     }
     if (screen == Setup) {
+        if ((k & Square) || (x >= 607 && y >= 74 && y < 340)) {
+            openCar();
+            return true;
+        }
+        if ((k & R) || (x >= 607 && y >= 340 && y < 478)) {
+            openShift();
+            return true;
+        }
         if (k & Circle) {
             screen = Run;
             save();
@@ -309,16 +327,25 @@ bool Dashboard::input(Input in) {
             slot = (x - 80) / 160;
             cursor = cfg.slots[slot];
         }
-        cursor =
-            cycle(cursor + dx + (screen == Arrange ? 0 : lr) + 5 * (bool(k & Down) - bool(k & Up)),
-                  COUNT);
-        int top = screen == Arrange ? 123 : 85;
-        if (y >= top && y < 473 && x >= 20 && x < 940) {
-            cursor = (x - 20) / 184 + 5 * ((y - top) / ((474 - top + 1) / 2));
-            if (cursor < COUNT)
+        cursor = cycle(cursor + dx + (screen == Arrange ? 0 : lr), COUNT);
+        const int dy = bool(k & Down) - bool(k & Up);
+        if (dy) {
+            const int col = cursor % gridColumns;
+            const int rows = 1 + (COUNT - 1 - col) / gridColumns;
+            cursor = cycle(cursor / gridColumns + dy, rows) * gridColumns + col;
+        }
+        int top = screen == Arrange ? 123 : 83;
+        int step = (476 - top) / gridRows;
+        if (y >= top && y < top + step * gridRows && x >= gridLeft &&
+            x < gridLeft + gridWidth * gridColumns) {
+            const int cell = (x - gridLeft) / gridWidth + gridColumns * ((y - top) / step);
+            if (cell < COUNT) {
+                cursor = cell;
                 k |= Cross;
-            else
-                cursor = cfg.slots[0];
+            } else if (screen == Run) {
+                openShift();
+                return true;
+            }
         }
         if (k & Cross) {
             assign(screen == Arrange ? slot : 0, Gauge(cursor));
@@ -357,8 +384,9 @@ bool Dashboard::frame(uint32_t nowMs, const Input& in, uint32_t* rgba) {
         float t = now * 0.001f;
         float throttle = in.throttle < 0 ? 0.52f + 0.33f * sinf(t * 0.92f) + 0.11f * sinf(t * 2.4f)
                                          : in.throttle;
-        data.demo(now, throttle);
+        data.demo(now, throttle, float(redline()));
     } else {
+        data.prioritizeRpm(cfg.shift && redline());
         transport.poll(data, now, cfg.layout == 1 && screen == Run ? Gauge(cursor) : cfg.slots[0]);
     }
     data.tick(now);
@@ -384,6 +412,11 @@ bool Dashboard::frame(uint32_t nowMs, const Input& in, uint32_t* rgba) {
     }
     p.pixels = rgba;
     draw();
+    // A shift cue uses the raw sample, independent of the displayed gauges,
+    // and never follows an eased needle through a connection loss.
+    const auto rpm = data.get(RPM);
+    light.draw(p, now, rpm.value, rpm.valid && data.freshRpm(now), redline(),
+               screen == Run ? cfg.shift : 0);
     return true;
 }
 } // namespace bm

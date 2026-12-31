@@ -240,6 +240,7 @@ void automaticRetries() {
 
 void discoveryAndStream() {
     Session s;
+    s.telemetry.prioritizeRpm(true); // The coolant-only map still excludes RPM.
     CHECK(s.transport.start("", 0));
     s.poll(0);
     CHECK(adapter.discoveries == 1 && adapter.dials == 0);
@@ -371,9 +372,9 @@ void noReply() {
         s.poll(ms);
     CHECK(adapter.dials == 3 && adapter.socket < 0 && s.status("No sensor reply"));
     CHECK(!s.transport.connected());
-    CHECK(adapter.out.size() % 10 == 0 && adapter.out.size() <= 450);
-    const Bytes allowed{0,    0x20, 0x40, 0x04, 0x05, 0x06, 0x07, 0x0b,
-                        0x0f, 0x23, 0x24, 0x33, 0x34, 0x42, 0x5c};
+    const Bytes allowed{0x00, 0x20, 0x40, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0e,
+                        0x0f, 0x10, 0x11, 0x23, 0x24, 0x33, 0x34, 0x3c, 0x42, 0x44, 0x5c};
+    CHECK(adapter.out.size() == 3 * allowed.size() * bitmapRequest.size());
     for (size_t i = 0; i < adapter.out.size(); i += 10) {
         CHECK(std::equal(bitmapRequest.begin(), bitmapRequest.end() - 1, adapter.out.begin() + i));
         const uint8_t pid = adapter.out[i + 9];
@@ -381,16 +382,16 @@ void noReply() {
     }
 }
 
-// A synthetic engine with all ten gauges, including the current-based
+// A synthetic engine with all seventeen gauges, including the current-based
 // wideband sensor (34) and no voltage-based wideband sensor (24).
 Bytes engineData(uint8_t pid) {
     switch (pid) {
     case 0x00:
-        return {0x1e, 0x22, 0, 1}; // 04, 05, 06, 07, 0B, 0F, 20
+        return {0x1e, 0x3f, 0x80, 1}; // 04-07, 0B-11, 20
     case 0x20:
-        return {0x20, 0, 0x30, 1}; // 23, 33, 34, 40
+        return {0x20, 0, 0x30, 0x11}; // 23, 33, 34, 3C, 40
     case 0x40:
-        return {0x40, 0, 0, 0x10}; // 42, 5C
+        return {0x50, 0, 0, 0x10}; // 42, 44, 5C
     case 0x0b:
         return {167};
     case 0x33:
@@ -413,9 +414,108 @@ Bytes engineData(uint8_t pid) {
         return {120};
     case 0x07:
         return {144};
+    case 0x0c:
+        return {0x25, 0x80};
+    case 0x0d:
+        return {96};
+    case 0x0e:
+        return {156};
+    case 0x11:
+        return {153};
+    case 0x10:
+        return {0x10, 0x9a};
+    case 0x44:
+        return {0x78, 0};
+    case 0x3c:
+        return {0x19, 0xc8};
     default:
         std::abort();
     }
+}
+
+uint8_t takeRequest() {
+    CHECK(adapter.out.size() == bitmapRequest.size());
+    CHECK(std::equal(bitmapRequest.begin(), bitmapRequest.end() - 1, adapter.out.begin()));
+    const uint8_t pid = adapter.out.back();
+    adapter.out.clear();
+    return pid;
+}
+
+void reply(uint8_t pid, const Bytes& data) {
+    push({0, 0, 0, uint8_t(4 + data.size()), 0, 1, 0x12, 0xf4, 0x41, pid});
+    push(data);
+}
+
+void sparseEngine() {
+    // An engine which skips the three support maps may still answer a PID
+    // late in the plan. It must get a chance before the connection restarts.
+    Session s;
+    s.manual();
+    for (unsigned now = 41; now <= 12500 && !s.transport.connected(); now += 40) {
+        if (!adapter.out.empty()) {
+            const auto pid = takeRequest();
+            if (pid == 0x3c) reply(pid, engineData(pid));
+        }
+        s.poll(now);
+    }
+    CHECK(adapter.dials == 1 && s.transport.connected());
+    CHECK(s.telemetry.get(CATALYST).valid && s.telemetry.get(CATALYST).value == 620);
+}
+
+void switchWithRpmInFlight() {
+    Session s;
+    s.manual();
+    unsigned now = 1;
+    auto readMaps = [&] {
+        for (uint8_t map : {0, 0x20, 0x40}) {
+            CHECK(takeRequest() == map);
+            reply(map, engineData(map));
+            s.poll(now += 50);
+        }
+    };
+    readMaps();
+    CHECK(takeRequest() == 0x0c);
+    reply(0x0c, {0x6d, 0x60}); // 7000 rpm from the previous model
+    s.transport.changeVehicle(s.telemetry);
+    s.poll(now += 50);
+    CHECK(!s.transport.connected() && !s.telemetry.get(RPM).valid && adapter.dials == 1);
+    readMaps();
+    CHECK(takeRequest() == 0x0c);
+    reply(0x0c, engineData(0x0c));
+    s.poll(now += 50);
+    CHECK(s.transport.connected() && s.telemetry.get(RPM).high == 2400 && adapter.dials == 1);
+}
+
+void shiftPriority() {
+    Session s;
+    s.telemetry.prioritizeRpm(true);
+    s.manual();
+    unsigned lastRpm = 0, rpmReads = 0;
+    for (unsigned now = 41; now <= 2401; now += 40) {
+        if (!adapter.out.empty()) {
+            const auto pid = takeRequest();
+            if (pid == 0x0c) {
+                if (lastRpm) CHECK(now - lastRpm <= 120);
+                if (rpmReads == 2 || rpmReads == 3) {
+                    // A short positive reply cancels the light immediately.
+                    // A complete reply to the same request can still recover.
+                    reply(pid, rpmReads == 2 ? Bytes{} : Bytes{0x25});
+                    s.poll(now - 1);
+                    CHECK(!s.telemetry.freshRpm(now - 1) && adapter.out.empty());
+                }
+                lastRpm = now;
+                ++rpmReads;
+            }
+            reply(pid, engineData(pid));
+        }
+        s.poll(now);
+        if (rpmReads) CHECK(s.telemetry.freshRpm(now) && s.telemetry.get(RPM).value == 2400);
+    }
+    CHECK(rpmReads >= 18);
+    for (int i = 0; i < COUNT; ++i)
+        CHECK(s.telemetry.get(Gauge(i)).valid);
+    s.poll(lastRpm + 360);
+    CHECK(!s.telemetry.freshRpm(lastRpm + 360));
 }
 
 void dashboardStream() {
@@ -459,25 +559,25 @@ void dashboardStream() {
         step();
         CHECK(adapter.out == bitmapRequest);
         bool seen[256]{};
-        for (int frame = 0; frame < 25; ++frame) {
+        for (int frame = 0; frame < 50; ++frame) {
             if (!adapter.out.empty()) {
-                CHECK(adapter.out.size() == bitmapRequest.size());
-                CHECK(std::equal(bitmapRequest.begin(), bitmapRequest.end() - 1,
-                                 adapter.out.begin()));
-                const auto pid = adapter.out.back();
+                const auto pid = takeRequest();
                 seen[pid] = true;
-                adapter.out.clear();
                 auto data = engineData(pid);
                 if (session == 2 && pid == 0x0b) data[0] = 185;
-                push({0, 0, 0, uint8_t(4 + data.size()), 0, 1, 0x12, 0xf4, 0x41, pid});
-                push(data);
+                if (session == 2 && pid == 0x0c) data = {0x33, 0x90};
+                reply(pid, data);
             }
             step();
         }
-        CHECK(seen[0] && seen[0x20] && seen[0x40] && seen[0x34]);
+        CHECK(seen[0] && seen[0x20] && seen[0x40] && seen[0x34] && !seen[0x24]);
+        for (int pid : {0x0c, 0x0d, 0x0e, 0x11, 0x10, 0x44, 0x3c})
+            CHECK(seen[pid]);
         CHECK(!dashboard.isDemo() && !std::equal(empty.begin(), empty.end(), body));
         const float boost = session == 1 ? 72.f : 90.f;
-        const float expected[] = {boost, 80, 90, 20, 12.345f, 40, 88.5f, 0.875f, -6.25f, 12.5f};
+        const float rpm = session == 1 ? 2400.f : 3300.f;
+        const float expected[] = {boost, 80,  90, 20, 12.345f, 40,    88.5f,   0.875f, -6.25f,
+                                  12.5f, rpm, 96, 14, 60,      42.5f, 0.9375f, 620};
         static_assert(sizeof(expected) / sizeof(float) == COUNT, "all gauges covered");
         for (int i = 0; i < COUNT; ++i) {
             auto r = dashboard.reading(Gauge(i));
@@ -529,6 +629,9 @@ int main() {
     lateReplies();
     bounds();
     noReply();
+    sparseEngine();
+    shiftPriority();
+    switchWithRpmInFlight();
     dashboardStream();
     std::puts("Transport and simulated ENET dashboard tests passed");
 }

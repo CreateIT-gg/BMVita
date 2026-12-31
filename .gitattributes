@@ -1,3 +1,4 @@
 *.rgba binary
+*.bin binary
 *.ttf binary
 *.png binary

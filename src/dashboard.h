@@ -2,6 +2,8 @@
 #include "paint.h"
 #include "settings.h"
 #include "transport.h"
+#include "vehicle.h"
+#include "shift.h"
 #include <cmath>
 
 namespace bm {
@@ -45,14 +47,34 @@ class Dashboard {
     bool isDemo() const { return demo; }
     Reading reading(Gauge g) const { return data.get(g); }
 
+    const Vehicle& car() const { return vehicle(current); }
+    int redline() const { return cfg.rpmLimit ? cfg.rpmLimit : car().referenceRpm(cfg.year); }
+
   private:
-    enum Screen { Run, Arrange, Setup, Address, Exit };
+    enum Screen { Run, Arrange, Setup, Address, Exit, EditCar, List, Shift };
+    int current = 0;
+    Selection pick{}, prior{};
+    int field = 0, editLimit = 0, editMode = 0, shiftRow = 0, previewIndex = -1;
+    ShiftLight light;
+    void loadArt(int index);
+    void openCar();
+    void openShift();
+    void selectCar();
+    void carInput(Input in);
+    void shiftInput(Input in);
+    void carView();
+    void shiftView();
+    void carArt();
+    void carCard(const Vehicle& v, int year);
+    static constexpr int gridColumns = 6, gridRows = 3, gridWidth = 152;
+    static constexpr int gridLeft = 24;
+    static constexpr int fieldStart = 111, fieldStep = 61;
     Settings cfg;
     Transport transport;
     Telemetry data;
     Series series[COUNT];
     Paint p;
-    Screen screen = Run;
+    Screen screen = Run, shiftOrigin = Setup;
     uint32_t now = 0, lastSample = 0, changedAt = 0, toastAt = 0;
     bool dirty = false, demo = true, sampled = false;
     int cursor = 0, slot = 0, row = 0, octet = 0;

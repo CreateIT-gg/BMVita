@@ -1,61 +1,113 @@
 # BMVita
 
-A standalone PS Vita instrument panel for a 2019 MINI Cooper S. Put boost in the center, tap a side gauge to swap it in, or follow one sensor across a 30-second trace. Everything runs on the Vita. No phone, Android Auto, Vita Auto plugin, server or account is required.
+Build a custom BMW or MINI dashboard on a PS Vita. Put boost or a tachometer in the center, choose four side gauges and watch a 30-second trace with one tap. BMVita runs entirely on the Vita, without a phone, Android Auto, system plugin or server.
 
-[Download the 0.2.1 preview](https://github.com/CreateIT-gg/BMVita/releases/tag/v0.2.1) · [Parked test guide](docs/parked-test.md) · [Build from source](#build-from-source)
+[Download BMVita](https://github.com/CreateIT-gg/BMVita/releases) · [Install](#install-and-try-it) · [Parked ENET test](docs/parked-test.md) · [Build from source](#build-from-source)
 
-![BMVita Drive view with simulator readings and the Sunset palette](docs/drive.png)
+![Drive dashboard with a central boost gauge and four side gauges](docs/drive.png)
 
-**New in 0.2.1 — OLED redesign.** A true black background, a glowing continuous dial, larger fixed-width numbers and more vivid themes. The needle, bars, highlights and charts now move smoothly. Numerical readings are never smoothed, and gauges still go blank as soon as data is lost. Controls, settings and connection behavior are unchanged.
+**New in 0.3.0** — Save a dashboard for each model, pick from 17 gauges and set a shift light that works even when the tachometer is off screen. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
-**Since 0.2.0 — automatic ENET startup.** Save `ENET_WIFI` once in Vita Wi-Fi Settings. With Wi-Fi on, launch BMVita and it will request a saved network connection if needed, wait for the exact SSID, find the adapter and start reading the engine automatically. Missing readings stay blank. An upgrade from 0.1.0 keeps your gauge layout and enables automatic startup.
+**Preview status** — These screenshots use simulated data and the same 960×544 renderer as the VPK. Version 0.3.0 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
 
-The [Vita chooses the strongest saved access point](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Start** and then **Triangle** in Garage to open Vita Settings and pick `ENET_WIFI`. The app leaves your saved networks alone. To stay offline on future launches, select **Garage → On launch → Simulator**.
+## Install and try it
 
-The screenshots show simulated data from the same 960×544 renderer as the VPK. The native package builds and the offline tests pass. Automatic association on real Vita hardware, the adapter's response and individual live signals on a MINI remain unverified.
+1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.0 uses title ID `BMVITA001` and Vita package version `00.30`. You can install over an earlier build.
+2. Open BMVita. It starts in **Auto ENET_WIFI** by default. To try the dashboard without a car, press **Start** for Garage and choose **Data source → Use simulator**. Look for **SIMULATOR** in the top right.
+3. Push the left stick up for more simulated throttle or down for less. Let go to resume the automatic sweep. Tap a side gauge to swap it into the center.
+4. To stay offline next time, set **Garage → On launch → Simulator**. **Data source** changes the current session. **On launch** changes the next one.
 
-## Ten gauges for the Cooper S
+## Choose your car
 
-These are ranked by usefulness for a turbocharged daily driver, with priority given to readings that lack a dedicated numerical gauge on the standard cluster. Equipment varies. The [2019 MINI Hardtop manual, pages 128–129](https://www.miniusa.com/content/dam/mini/PDF/archiveownermanuals/MY19/2019_MINI_2Door4Door_wMINIConnected.pdf#page=128) describes a temperature indicator and warnings. Here oil and coolant get separate numerical readings and histories. Speed, RPM and fuel level are left to the factory cluster.
+Press **Start → Square** or tap the car in Garage. Choose the make, chassis, model and year. For a 2019 Cooper S Clubman, pick **MINI → F54 → Cooper S → 2019**. Choose **Cooper S ALL4** for the all-wheel-drive model.
 
-| Rank | Gauge | Why it earns a slot | Mode 01 PID, hex |
-| ---: | --- | --- | --- |
-| 1 | Boost / vacuum | See how manifold pressure changes relative to local air pressure. | 0B minus 33 |
-| 2 | Oil temperature | Track oil warm-up and heat after sustained load. | 5C |
-| 3 | Coolant temperature | Compare the cooling cycle with the slower oil warm-up. | 05 |
-| 4 | Intake air temperature | See heat soak after a stop and recovery with airflow. | 0F |
-| 5 | Module voltage | Watch the electrical supply under changing loads. | 42 |
-| 6 | Calculated engine load | Put changes in boost and fueling in context. | 04 |
-| 7 | Fuel rail pressure | Follow direct-injection rail gauge pressure as demand changes. | 23 |
-| 8 | Lambda | See the first wideband sensor's reported mixture ratio. | 24 or 34 |
-| 9 | Short-term fuel trim | See immediate bank 1 fueling corrections. | 06 |
-| 10 | Long-term fuel trim | Compare learned bank 1 corrections over time. | 07 |
+| Garage | Vehicle selector |
+| --- | --- |
+| ![Garage with dashboard settings and vehicle illustration](docs/garage.png) | ![Vehicle selector with chassis, model and year choices](docs/vehicle.png) |
 
-Gauge availability depends on the engine controller. Boost requires fresh readings from **both** pressure sensors. The app never assumes sea-level pressure. Standard MAP has a 255 kPa absolute ceiling, so high boost can exceed what this PID can measure. Colors are decorative, and the outer dial and chart ranges are visual scales. They do not define safe operating limits. Numerical values can exceed the scale. Continue to follow the car's instruments and warnings.
+- Use **Up / Down** to choose a field and **Left / Right** to change its value. **L / R** cycle chassis.
+- Press **Cross** to open the list. Use the D-pad to browse, **L / R** to jump five entries and **Cross** to accept a choice.
+- Press **Start** on the selector or tap **Load dashboard** to save. **Circle** backs out of a list or cancels the selection.
 
-## Install and play
+Garage has 510 choices across the F-series catalogues. See [57 MINI variants across eight chassis](docs/mini-catalogue.md) and [453 BMW variants across 51 chassis](docs/bmw-catalogue.md) for year ranges, regional differences and RPM sources. The 18 illustrations represent body styles. Check the chassis and badge on your car when years overlap.
 
-1. Copy `BMVita.vpk` from the release to `ux0:VPK/BMVita.vpk` with VitaShell. Create the folder if needed.
-2. Exit USB mode, open the VPK in VitaShell and install it. Look for the orange needle icon. The title ID is `BMVITA001` and Vita package version is `00.21`.
-3. With the vehicle parked, join `ENET_WIFI` in Vita Wi-Fi Settings once. Leave Wi-Fi on. Launch BMVita. If you saved the network before, just launch the app. See the [parked test guide](docs/parked-test.md) for the connection status and troubleshooting.
-4. Press **Start** for Garage. **Data source → Use simulator** stops the current session and lets you try the gauges offline. Push the left stick up for more throttle and down for less. Center it to resume the automatic cycle.
-5. Adjust **On launch** separately to set the next launch mode. Choose Sunset, Glacier, Matcha, Arcade or Rally. Set US or metric units and choose mini charts or segmented bars. Preferences persist in `ux0:data/BMVita/settings.ini` with a backup. No system plugin, configuration edit or reboot is required.
+**Each model and chassis remembers** five gauge positions, dashboard view, theme, units, side gauge style, RPM override and shift light mode. Years of the same model share a dashboard. Changing models resets readings, peaks and chart history. Returning to a model recalls its layout.
+
+**All models share** the launch preference, ENET discovery mode and gateway address. The Vita remembers the last selected car and year in `ux0:data/BMVita/settings.ini` and keeps the previous valid file as `settings.ini.bak`.
+
+**Upgrading from 0.1 or 0.2?** Your old dashboard becomes the 2019 F54 Cooper S profile on the next save. Version 0.1 settings gain automatic startup and 0.2 settings keep your launch choice.
+
+## Set the shift light
+
+In Garage press **R**, or tap **Shift light** in Grid. Select **Off**, **Glow** or **Pulse**. Use the simulator and hold the left stick up to preview the cue.
+
+| Shift light settings | Tachometer |
+| --- | --- |
+| ![RPM threshold and shift light modes](docs/shift.png) | ![Tachometer and shift light in the simulator](docs/tach.png) |
+
+- **Glow** begins above 80% of the selected RPM. The edges brighten from amber through orange to red. **Pulse** adds a red pulse at the threshold. **Off** disables the edge effect.
+- Use **Up / Down** to choose a row. On **Redline**, **Left / Right** adjust by 50 rpm and **L / R** by 500 rpm. The override range is 2,000–12,000 rpm. **Triangle** clears the override. Press **Start** or tap **Save for this model** to apply. **Circle** cancels.
+- The light uses the latest unsmoothed engine speed in Drive, Grid and Trace. It goes dark when the sample is invalid or at least 350 ms old. A slow link can interrupt the cue. The tachometer marks the selected threshold in red.
+
+BMVita uses a published reference where available. For example, the [2016–2019 F54 Cooper S and S ALL4](docs/mini-catalogue.md#shift-light) use 6,500 rpm. In Pulse mode the glow begins just above 5,200 rpm and pulses at 6,500. The [BMW reference table](docs/bmw-catalogue.md#shift-light-sources) lists 34 variants with documented values. **SET RPM** means a reference is missing. The cue stays inactive until you enter a threshold.
+
+The app cannot read the ECU's actual rev limiter or account for software tunes, temperature or gear. Check your vehicle's instruments and manual before choosing a threshold. The [2019 Clubman manual, page 136](https://www.miniusa.com/content/dam/mini/PDF/archiveownermanuals/MY19/2019_MINI_Clubman.pdf#page=136) explains the tachometer's red zone. Always follow the car's own warnings.
+
+## Dashboard controls
 
 | Control | Action |
 | --- | --- |
-| L / R or D-pad | Change the main gauge in Drive or Trace. Move the highlight in Grid. |
-| Cross | In Drive, choose a slot with L / R, select one of ten gauges with the D-pad, then Cross to assign. An existing gauge swaps positions. In Grid, focus the selected gauge. |
-| Square | Cycle Drive, Grid and Trace. Grid opens the selected gauge in Trace. |
-| Triangle | Change the color theme on the dashboard. In Garage, open Vita Settings. |
-| Select | Reset highs and lows, keeping the trace. |
-| Start / Circle | Open Garage or leave it. Circle also cancels edits and returns to Drive. |
-| Front touchscreen | Tap a side gauge to swap with the center, tap the dial to arrange, or use the tabs, grid and Garage rows. |
+| L / R or D-pad | Cycle the main gauge in Drive or Trace. Move the highlight in Grid. |
+| Cross in Drive | Open Arrange. Choose a slot with L / R, a gauge with the D-pad and Cross to assign. Gauges already on the dashboard swap positions. |
+| Cross in Grid or Trace | Return to Drive with the selected gauge in the center. |
+| Square | Cycle Drive, Grid and Trace. Moving from Grid to Trace follows the highlighted gauge. |
+| Triangle | Cycle Sunset, Glacier, Matcha, Arcade and Rally. In Garage, open Vita Settings. |
+| Select | Reset highs and lows while keeping chart history. |
+| Start | Open or leave Garage. To exit, choose **Quit BMVita** and confirm with Cross. |
+| Circle | Leave Garage, cancel an edit or return to Drive. |
+| Front touchscreen | Tap the view tabs, a side gauge to swap, the dial to arrange, a Grid tile to focus, or the connection status to open Garage. |
 
-Mini charts show roughly 12 seconds on a local scale. Trace uses the full gauge scale and samples the last displayed reading five times per second. The actual rate of new sensor readings depends on the adapter and ECU. Missing readings leave gaps.
+Set **Units** to US or metric in Garage. Under **Side gauges**, choose 12-second mini charts with a local scale or segmented bars on the dial scale. Trace shows the full scale and samples the displayed value five times a second. Missing readings leave gaps. The rate of fresh sensor readings depends on the adapter and ECU.
 
-![Grid view of all ten gauges in Glacier](docs/grid.png)
-![Boost trace in Matcha](docs/trace.png)
-![Garage with local preferences and ENET controls](docs/garage.png)
+| Grid | Trace |
+| --- | --- |
+| ![Grid with all 17 gauges and the shift light shortcut](docs/grid.png) | ![Thirty-second sensor trace with low and peak readings](docs/trace.png) |
+
+## All 17 gauges
+
+The first ten are the original picks for a turbocharged daily driver. The last seven add engine speed, road speed and a closer look at airflow, ignition and fueling. The last column lists [standard OBD-II Mode 01 PIDs](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979) in hexadecimal.
+
+| Gauge | What it shows | PID |
+| --- | --- | --- |
+| Boost | Manifold pressure above or below local atmospheric pressure | 0B minus 33 |
+| Oil temp | Engine oil temperature | 5C |
+| Coolant | Engine coolant temperature | 05 |
+| Intake | Intake air temperature | 0F |
+| Voltage | Control module supply voltage | 42 |
+| Load | Calculated engine load | 04 |
+| Fuel rail | Fuel rail gauge pressure | 23 |
+| Lambda | Measured wideband equivalence ratio, sensor 1 | 24 or 34 |
+| Short trim | Immediate fuel correction, bank 1 | 06 |
+| Long trim | Learned fuel correction, bank 1 | 07 |
+| Tach | Engine speed in rpm | 0C |
+| Speed | Vehicle speed in mph or km/h | 0D |
+| Timing | Ignition advance for cylinder 1 | 0E |
+| Throttle | Absolute throttle position | 11 |
+| Airflow | Mass airflow in grams per second | 10 |
+| Target | Commanded equivalence ratio for comparison with Lambda | 44 |
+| Cat temp | Catalyst temperature, bank 1 sensor 1 | 3C |
+
+Boost needs fresh values from **both** pressure sensors. BMVita never assumes sea-level pressure. The standard manifold sensor PID tops out at 255 kPa absolute. High boost can exceed that range. Gauge scales are display ranges and numerical readings can extend beyond them.
+
+## Connect to ENET_WIFI
+
+1. With the vehicle parked, connect your Wi-Fi ENET adapter and close other diagnostic clients. In **Vita Settings → Network → Wi-Fi Settings**, turn on Wi-Fi and save your adapter's `ENET_WIFI` network once. No internet connection is needed.
+2. Launch BMVita with **On launch → Auto ENET_WIFI**. The app requests a saved connection if necessary, waits for that exact network name and looks for the vehicle gateway. If you are already in Simulator on the adapter network, choose **Garage → Data source → Connect to ENET**.
+3. Check **Grid**. **ENET connected** means at least one sensor replied. Dashes indicate missing or stale data. **Unavailable** means the controller reported no support for that reading. A failed connection never switches to simulated values.
+
+The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Start → Triangle** and select your adapter manually. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
+
+The client only requests current sensor data and support information over BMW ENET. It has no coding, fault-clearing or actuator functions. Bluetooth OBD adapters are unsupported. Some gateways or engines may require BMW-specific requests. See the [parked test guide](docs/parked-test.md) for network options, status messages and the local reports in `ux0:data/BMVita/enet.log` and `enet-previous.log`.
 
 ## Build from source
 
@@ -79,7 +131,7 @@ cmake --build build-host --parallel
 ctest --test-dir build-host --output-on-failure
 ```
 
-For CMake before 3.20, run `ctest --output-on-failure` inside `build-host`. Tests cover the gauge math and scheduling, saved settings and recovery, controls, and simulated ENET packets through to the rendered grid. The host transport never sends network traffic. Optional SDL2 preview and libpng captures run from the project root.
+For CMake before 3.20, run `ctest --output-on-failure` inside `build-host`. The offline tests cover gauge math and scheduling, profile migration and recovery, controls, shift cues and simulated ENET traffic. The host transport never sends network traffic. Optional SDL2 preview and libpng captures run from the project root.
 
 ```sh
 cmake -S . -B build-host -DBMVITA_HOST=ON -DBMVITA_PREVIEW=ON -DBMVITA_CAPTURES=ON
@@ -90,7 +142,7 @@ cmake --build build-host --parallel
 
 Use arrows, X/O/S/T, Q/E, Enter and Backspace for the D-pad, face buttons, shoulders, Start and Select. Click to tap, hold Space or Z for full or idle throttle, and press Escape to close. The desktop preview runs in memory.
 
-The original bubble and LiveArea artwork are checked in. To regenerate them and the Garage illustration, install Cairo with FreeType and libpng, then run from the repository root.
+The app icon, LiveArea artwork and Garage illustrations ship in `assets/`. To regenerate them, install Cairo with FreeType and libpng, then run these commands from the repository root.
 
 ```sh
 c++ -std=c++17 -O2 tools/make_livearea.cpp $(pkg-config --libs --cflags cairo-ft libpng) -o build-host/livearea
@@ -101,6 +153,7 @@ c++ -std=c++17 -O2 tools/make_livearea.cpp $(pkg-config --libs --cflags cairo-ft
 
 * [Telemetry](src/telemetry.cpp) decodes [standard OBD-II PIDs](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979), prioritizes the selected channel, backs off on missing replies and expires old samples.
 * [Transport](src/transport.cpp) implements a bounded, read-only BMW HSFZ client. [EdiabasLib](https://github.com/uholeschak/ediabaslib/blob/master/EdiabasLib/EdiabasLib/EdInterfaceEnet.cs) and [HSFZ packet examples](https://github.com/rawmind0/rawenet/blob/master/docs/hsfz-protocol.md) informed discovery and framing. Standard Mode 01 over this path remains experimental. When disconnected, BMVita uses the [VitaSDK connection manager request](https://github.com/vitasdk/vita-headers/blob/master/include/psp2/net/net_syscalls.h#L51) and watches [NetCtl](https://github.com/vitasdk/vita-headers/blob/master/include/psp2/net/netctl.h) for a confirmed association.
+* [Garage](src/garage.cpp) handles vehicle selection and shift preferences. [Settings](src/settings.cpp) saves the profiles together and recovers from interrupted writes. [Shift light](src/shift.cpp) draws the screen-edge cue.
 * [Dashboard](src/dashboard.cpp) keeps simulated and live readings separate. [Instruments](src/instruments.cpp) and [Paint](src/paint.cpp) share the native and desktop rendering code.
 * [Barlow and Barlow Condensed](https://github.com/jpt/barlow) ship under the [SIL Open Font License](assets/barlow-OFL.txt). [stb_truetype](third_party/stb_truetype.h) includes its license options. Only the bundled trusted fonts are loaded.
 

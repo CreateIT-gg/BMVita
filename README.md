@@ -22,7 +22,7 @@ Put boost or a tachometer in the center, choose four side gauges and check the l
 - **Simulator** built in, so you can try everything without a car
 - **Read-only ENET connection** over Wi-Fi (experimental)
 
-**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press.
+**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press. **Triangle** in Garage returns to the dashboard instead of opening Vita Settings, which closed the app.
 
 **New in 0.3.1** — Every F-series chassis has its own Garage illustration, drawn to its real proportions. The shift light starts with a slow yellow pulse, quickens through orange to red and pulses fast at the threshold. Restoring the factory redline is now a row on the Shift light page. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
@@ -107,7 +107,7 @@ The app cannot read the ECU's actual rev limiter or account for software tunes, 
 | Cross in Drive | Open Arrange. Choose a slot with L / R, a gauge with the D-pad and Cross to assign. Gauges already on the dashboard swap positions. |
 | Cross in Grid or Trace | Return to Drive with the selected gauge in the center. |
 | Square | Cycle Drive, Grid and Trace. Moving from Grid to Trace follows the highlighted gauge. |
-| Triangle | Cycle Sunset, Glacier, Matcha, Arcade and Rally. In Garage, open Vita Settings. |
+| Triangle | Cycle Sunset, Glacier, Matcha, Arcade and Rally. In Garage, return to the dashboard. |
 | Select | Reset highs and lows while keeping chart history. |
 | Start | Open or leave Garage. To exit, choose **Quit BMVita** and confirm with Cross. |
 | Circle | Leave Garage, cancel an edit or return to Drive. |
@@ -151,7 +151,7 @@ Boost needs fresh values from **both** pressure sensors. BMVita never assumes se
 2. Launch BMVita with **On launch → Auto ENET_WIFI**. The app requests a saved connection if necessary, waits for that exact network name and looks for the vehicle gateway. If you are already in Simulator on the adapter network, set **Garage → Data source** to **ENET**.
 3. Check **Grid**. **ENET connected** means at least one sensor replied. Dashes indicate missing or stale data. **Unavailable** means the controller reported no support for that reading. A failed connection never switches to simulated values.
 
-The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Start → Triangle** and select your adapter manually. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
+The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, quit BMVita, select your adapter in Vita Settings and open BMVita again. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
 
 The client only requests current sensor data and support information over BMW ENET. It has no coding, fault-clearing or actuator functions. Bluetooth OBD adapters are unsupported. Some gateways or engines may require BMW-specific requests. See the [parked test guide](docs/parked-test.md) for network options, status messages and the local reports in `ux0:data/BMVita/enet.log` and `enet-previous.log`.
 

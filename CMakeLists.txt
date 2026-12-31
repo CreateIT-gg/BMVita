@@ -52,7 +52,7 @@ else()
     target_compile_options(bmvita PRIVATE -O3 -ffunction-sections -fdata-sections)
     target_link_libraries(bmvita PRIVATE
         SceDisplay_stub SceCtrl_stub SceTouch_stub SceSysmem_stub SceIofilemgr_stub
-        SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceAppMgr_stub SceSysmodule_stub m)
+        SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceSysmodule_stub m)
     vita_create_self(eboot.bin bmvita)
     # Keep the identity fixed. SDK versions differ in the content ID they fill in,
     # and VitaShell passes it to the system installer, so updates must match.

@@ -33,7 +33,18 @@ static void launchPreference() {
     // The On launch touch row affects the next launch only.
     assert(live.frame(2, Input{0, 250, 372}, pixels));
     assert(!live.settings().autoStart && !live.isDemo());
-    assert(live.frame(3, Input{Circle}, pixels));
+    // Triangle leaves Garage, saves the change and keeps the app and its
+    // session running. On the dashboard it cycles the theme again.
+    const int theme = live.settings().theme;
+    assert(live.frame(3, Input{Triangle}, pixels));
+    Settings stored;
+    assert(stored.load(path.c_str()) && !stored.autoStart);
+    assert(!live.isDemo() && live.settings().theme == theme);
+    assert(live.frame(4, Input{Triangle}, pixels));
+    assert(live.settings().theme == (theme + 1) % 5);
+    assert(live.frame(5, Input{Triangle | Start}, pixels)); // Garage
+    assert(live.frame(6, Input{Triangle}, pixels));
+    assert(live.settings().theme == (theme + 1) % 5);
     live.shutdown();
 
     assert(simulator.init(path.c_str()));

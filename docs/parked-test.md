@@ -19,7 +19,7 @@ Set **Garage → Data source** to **Simulator** to try the shift light. In Garag
 
 Quit from Garage, then launch BMVita again without opening Settings. If the Vita is disconnected, BMVita requests a saved-profile connection on launch and at most once every 15 seconds while offline. It waits if the adapter comes up late. It never creates a profile or turns on the Wi-Fi radio. The [Vita selects among saved networks by signal strength](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). It can remain on a nearby home network. BMVita does not disconnect it or change your other profiles.
 
-If you see **Switch to ENET_WIFI**, press **Start**, then **Triangle** in Garage. Open Network → Wi-Fi Settings and select the adapter. Return to BMVita or reopen it. A launch using Auto ENET_WIFI requires the exact, case-sensitive SSID before discovery or a connection to a saved gateway IP. A network name alone cannot authenticate an open hotspot. Use your own adapter.
+If you see **Switch to ENET_WIFI**, quit BMVita from Garage. In Vita Settings, open Network → Wi-Fi Settings and select the adapter, then open BMVita again. A launch using Auto ENET_WIFI requires the exact, case-sensitive SSID before discovery or a connection to a saved gateway IP. A network name alone cannot authenticate an open hotspot. Use your own adapter.
 
 Setting **Data source** to **Simulator** stops the current network session. **On launch → Simulator** sets future launches to stay offline. These are separate controls. To end the test, quit the app and disconnect the adapter when finished.
 
@@ -28,7 +28,7 @@ Setting **Data source** to **Simulator** stops the current network session. **On
 | Display | Meaning | Next check |
 | --- | --- | --- |
 | Waiting for ENET_WIFI / Joining Wi-Fi | Waiting for the Vita connection manager. | Confirm Wi-Fi is on and the adapter is powered and saved. |
-| Switch to ENET_WIFI | The Vita selected a different network. | Open Settings from Garage with Triangle and choose the adapter. |
+| Switch to ENET_WIFI | The Vita selected a different network. | Quit BMVita, choose the adapter in Vita Settings, then reopen. |
 | No ENET reply / ENET unavailable | No recognized gateway response or a failed socket connection. | Allow time for the vehicle to wake up. Try a manual gateway only if you know its address. |
 | No sensor reply / Mode 01 unsupported | The engine did not answer these standard reads or declined the service. | Save the report. BMW-specific sensor mappings may be required. |
 | ENET connected | At least one sensor request got a valid reply. | Check the individual gauges. Boost requires fresh manifold and ambient pressures. |

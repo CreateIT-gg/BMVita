@@ -4,7 +4,6 @@
 #include <cstdio>
 #include <cstring>
 #ifdef __vita__
-#include <psp2/appmgr.h>
 #endif
 
 namespace bm {
@@ -207,19 +206,9 @@ bool Dashboard::input(Input in) {
             openShift();
             return true;
         }
-        if (k & Circle) {
+        if (k & (Circle | Triangle)) {
             screen = Run;
             save();
-            return true;
-        }
-        if (k & Triangle) {
-#ifdef __vita__
-            save();
-            if (sceAppMgrLaunchAppByUri(0xFFFFF, "settings_dlg:") < 0)
-                toast("Open Settings from LiveArea");
-#else
-            toast("Settings requires a Vita");
-#endif
             return true;
         }
         if (x >= 42 && x < 590 && y >= garageTop && y < garageTop + garageStep * garageRows) {

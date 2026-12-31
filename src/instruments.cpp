@@ -339,9 +339,11 @@ void Dashboard::footer() {
                                            {'x', "", "Save"},
                                            {'o', "", "Cancel"}};
         static constexpr Hint leave[] = {{'x', "", "Close BMVita"}, {'o', "", "Return"}};
-        static constexpr Hint setup[] = {{'k', "D-PAD", "Change"}, {'x', "", "Choose"},
-                                         {'s', "", "Car"},         {'k', "R", "Shift light"},
-                                         {'t', "", "Settings"},    {'o', "", "Back"}};
+        static constexpr Hint setup[] = {{'k', "D-PAD", "Change"},
+                                         {'x', "", "Choose"},
+                                         {'s', "", "Car"},
+                                         {'k', "R", "Shift light"},
+                                         {'o', "", "Dashboard"}};
         static constexpr Hint carHints[] = {{'k', "D-PAD", "Edit"},
                                             {'x', "", "List / apply"},
                                             {'k', "L / R", "Chassis"},
@@ -363,10 +365,7 @@ void Dashboard::footer() {
                           : screen == Address ? address
                           : screen == Exit    ? leave
                                               : setup;
-        const int n = screen == Setup                                               ? 6
-                      : (screen == EditCar || screen == Shift || screen == Address) ? 5
-                      : screen == Exit                                              ? 2
-                                                                                    : 4;
+        const int n = screen == Exit ? 2 : (screen == List || screen == Arrange) ? 4 : 5;
         const int gap = n >= 5 ? 29 : 38;
         int width = -gap;
         for (int i = 0; i < n; i++)

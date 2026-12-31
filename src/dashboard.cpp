@@ -48,7 +48,7 @@ bool Dashboard::init(const char* settingsPath, Launch mode) {
     return true;
 }
 void Dashboard::shutdown() {
-    transport.stop();
+    transport.shutdown();
     save();
     p.close();
 }
@@ -380,6 +380,11 @@ bool Dashboard::frame(uint32_t nowMs, const Input& in, uint32_t* rgba) {
         transport.poll(data, now, cfg.layout == 1 && screen == Run ? Gauge(cursor) : cfg.slots[0]);
     }
     data.tick(now);
+    // Garage shows the network the Vita is on, in either data source.
+    if (screen == Setup && static_cast<int32_t>(now - networkAt) >= 0) {
+        transport.updateNetwork();
+        networkAt = now + 1000;
+    }
     if (!demo) report();
     if (!sampled || now - lastSample >= 200) {
         // Mark gaps from suspend or an interrupted frame instead of drawing

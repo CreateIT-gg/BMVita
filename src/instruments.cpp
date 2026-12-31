@@ -817,6 +817,10 @@ void Dashboard::garage() {
     }
 
     p.label(44, 88, 10, "DASHBOARD SETTINGS", muted, LeftEdge, Sans, 2);
+    // Only the network name. The status in the header tells if ENET answers.
+    const char* network = transport.network();
+    p.label(553, 88, 12, network, transport.onNetwork() ? white : muted, RightEdge, Sans, 0, 262);
+    p.label(543 - std::min(262, p.measure(12, network)), 88, 12, "Wi-Fi", muted, RightEdge);
     char ip[20];
     snprintf(ip, sizeof ip, "%d.%d.%d.%d", cfg.ip[0], cfg.ip[1], cfg.ip[2], cfg.ip[3]);
     const char* names[garageRows] = {"Data source", "Theme",          "Units",

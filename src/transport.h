@@ -8,12 +8,15 @@ namespace bm {
 // reason to run automatic vehicle diagnostics on the wrong Wi-Fi network.
 enum class Wifi { Offline, Joining, Other, Enet, Variant, Unknown };
 Wifi classifySsid(const char* ssid);
+// Copy a network name for display. The fonts cover printable ASCII, so any
+// other character becomes one question mark.
+void printableSsid(const char* ssid, char (&out)[33]);
 
 // One Vita network client, polled once per frame. No socket work in demo mode.
 class Transport {
   public:
     Transport() = default;
-    ~Transport() { stop(); }
+    ~Transport() { shutdown(); }
     Transport(const Transport&) = delete;
     Transport& operator=(const Transport&) = delete;
 
@@ -21,6 +24,15 @@ class Transport {
     // Automatic sessions are gated on the exact ENET_WIFI SSID even with an IP.
     bool start(const char* ip, uint32_t nowMs, bool automatic = false);
     void stop();
+    void shutdown(); // stop and release the network library
+    // Read the current link, also outside a session. This sends nothing.
+    void updateNetwork();
+    // The connected network, or what the link is doing. Being on a network
+    // says nothing about whether an adapter answers. See status().
+    const char* network() const;
+    bool onNetwork() const {
+        return link_ == Wifi::Enet || link_ == Wifi::Variant || link_ == Wifi::Other;
+    }
     void changeVehicle(Telemetry& telemetry);
     void poll(Telemetry& t, uint32_t nowMs, Gauge priority);
     bool connected() const { return live_; }
@@ -37,6 +49,8 @@ class Transport {
 #ifdef __vita__
     bool net_ = false, ctl_ = false, module_ = false;
 #endif
+    Wifi link_ = Wifi::Unknown;
+    char name_[33]{};
     bool automatic_ = false;
     uint32_t nextJoin_ = 0;
     unsigned joins_ = 0;
@@ -47,6 +61,7 @@ class Transport {
     uint8_t rx_[1024]{}, tx_[10]{};
     size_t buffered_ = 0, written_ = 0, length_ = 0;
 
+    bool openNetwork();
     void closeSocket();
     void fail(const char* reason, uint32_t nowMs);
     void connectTo(uint32_t ip, uint32_t nowMs);
@@ -58,7 +73,7 @@ class Transport {
 #ifdef BM_TRANSPORT_TEST
 // Deterministic host test substitutes these socket operations with memory queues.
 namespace bm::wire {
-Wifi wifi();
+Wifi wifi(char (&name)[33]);
 int requestJoin();
 int identify(const uint8_t* bytes, size_t size);
 int receiveId(int fd, uint8_t* dest, size_t capacity, uint32_t& source);

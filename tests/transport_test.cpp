@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #define CHECK(expr)                                                                                \
@@ -23,6 +24,7 @@ using Bytes = std::vector<uint8_t>;
 namespace {
 struct Fake {
     Wifi network = Wifi::Enet;
+    const char* name = "ENET_WIFI";
     bool eof = false;
     int joins = 0, discoveries = 0, dials = 0, socket = -1, writable = 1;
     size_t chunk = 10;
@@ -55,7 +57,8 @@ void push(const Bytes& b) {
 } // namespace
 
 namespace bm::wire {
-Wifi wifi() {
+Wifi wifi(char (&name)[33]) {
+    std::snprintf(name, sizeof name, "%s", adapter.name);
     return adapter.network;
 }
 int requestJoin() {
@@ -120,6 +123,50 @@ struct Session {
     }
     bool status(const char* value) { return !std::strcmp(transport.status(), value); }
 };
+
+void networkNames() {
+    char out[33];
+    const auto shown = [&](const char* raw) {
+        printableSsid(raw, out);
+        return std::string(out);
+    };
+    CHECK(shown("ENET_WIFI") == "ENET_WIFI");
+    CHECK(shown("Caf\xc3\xa9 \xf0\x9f\x9a\x97 5G") == "Caf? ? 5G");
+    CHECK(shown("a\x01\x7f"
+                "\x80z") == "a???z"); // control and stray bytes
+    CHECK(shown("0123456789abcdef0123456789abcdef") == "0123456789abcdef0123456789abcdef");
+    CHECK(shown("") == "");
+
+    // The name follows the link without a session and sends nothing.
+    Session s;
+    const auto now = [&](Wifi link, const char* name) {
+        adapter.network = link;
+        adapter.name = name;
+        s.transport.updateNetwork();
+        return std::string(s.transport.network());
+    };
+    CHECK(now(Wifi::Other, "Home") == "Home" && s.transport.onNetwork());
+    CHECK(now(Wifi::Enet, "ENET_WIFI") == "ENET_WIFI");
+    // A name left over from an earlier link must never show.
+    CHECK(now(Wifi::Offline, "ENET_WIFI") == "Not connected" && !s.transport.onNetwork());
+    CHECK(now(Wifi::Joining, "ENET_WIFI") == "Connecting");
+    CHECK(now(Wifi::Unknown, "") == "Name unavailable");
+    CHECK(!adapter.joins && !adapter.discoveries && !adapter.dials);
+    CHECK(s.status("Offline") && !s.transport.connected());
+
+    // Changing networks during a session updates the name. Being on another
+    // network still does not count as the adapter.
+    adapter.network = Wifi::Other;
+    adapter.name = "Home";
+    CHECK(s.transport.start("", 0, true));
+    s.poll(0);
+    CHECK(!std::strcmp(s.transport.network(), "Home") && s.status("Switch to ENET_WIFI"));
+    CHECK(!adapter.discoveries && !adapter.dials);
+    adapter.network = Wifi::Enet;
+    adapter.name = "ENET_WIFI";
+    s.poll(600);
+    CHECK(!std::strcmp(s.transport.network(), "ENET_WIFI") && s.status("Finding ENET"));
+}
 
 void addresses() {
     Session s;
@@ -620,6 +667,7 @@ void dashboardStream() {
 } // namespace
 
 int main() {
+    networkNames();
     addresses();
     networks();
     automaticJoin();

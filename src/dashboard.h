@@ -76,7 +76,7 @@ class Dashboard {
     Series series[COUNT];
     Paint p;
     Screen screen = Run, shiftOrigin = Setup;
-    uint32_t now = 0, lastSample = 0, changedAt = 0, toastAt = 0;
+    uint32_t now = 0, lastSample = 0, changedAt = 0, toastAt = 0, networkAt = 0;
     bool dirty = false, demo = true, sampled = false;
     int cursor = 0, slot = 0, row = 0, octet = 0;
     int draft[4]{};

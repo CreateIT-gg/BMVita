@@ -76,12 +76,27 @@ Wifi classifySsid(const char* ssid) {
     return Wifi::Other;
 }
 
+void printableSsid(const char* ssid, char (&out)[33]) {
+    size_t n = 0;
+    int rest = 0; // continuation bytes left in a UTF-8 character
+    for (auto p = reinterpret_cast<const uint8_t*>(ssid); *p && n < sizeof out - 1; ++p) {
+        if (rest && (*p & 0xc0) == 0x80) {
+            --rest;
+            continue;
+        }
+        rest = *p >= 0xf0 ? 3 : *p >= 0xe0 ? 2 : *p >= 0xc0 ? 1 : 0;
+        out[n++] = *p >= 32 && *p < 127 ? static_cast<char>(*p) : '?';
+    }
+    out[n] = 0;
+}
+
 namespace wire {
 
 #ifdef __vita__
 alignas(64) static uint8_t pool[256 * 1024];
 
-Wifi wifi() {
+Wifi wifi(char (&name)[33]) {
+    name[0] = 0;
     int state = 0;
     if (sceNetCtlInetGetState(&state) < 0) return Wifi::Unknown;
     if (state == SCE_NETCTL_STATE_DISCONNECTED) return Wifi::Offline;
@@ -89,6 +104,7 @@ Wifi wifi() {
     SceNetCtlInfo info{};
     if (sceNetCtlInetGetInfo(SCE_NETCTL_INFO_GET_SSID, &info) < 0) return Wifi::Unknown;
     info.ssid[sizeof info.ssid - 1] = 0;
+    memcpy(name, info.ssid, sizeof name);
     return classifySsid(info.ssid);
 }
 
@@ -205,8 +221,9 @@ int write(int fd, const uint8_t* src, size_t size) {
 
 #elif !defined(BM_TRANSPORT_TEST)
 // A native desktop preview must never contact an adapter.
-Wifi wifi() {
-    return Wifi::Unknown;
+Wifi wifi(char (&name)[33]) {
+    name[0] = 0;
+    return Wifi::Offline;
 }
 int requestJoin() {
     return -1;
@@ -234,6 +251,36 @@ int write(int, const uint8_t*, size_t) {
 
 } // namespace wire
 
+bool Transport::openNetwork() {
+#ifdef __vita__
+    if (ctl_) return true;
+    if (sceSysmoduleIsLoaded(SCE_SYSMODULE_NET) != SCE_SYSMODULE_LOADED) {
+        if (sceSysmoduleLoadModule(SCE_SYSMODULE_NET) < 0) return false;
+        module_ = true;
+    }
+    SceNetInitParam params{wire::pool, sizeof wire::pool, 0};
+    net_ = sceNetInit(&params) >= 0;
+    ctl_ = net_ && sceNetCtlInit() >= 0;
+    if (!ctl_) shutdown();
+    return ctl_;
+#else
+    return true;
+#endif
+}
+
+void Transport::updateNetwork() {
+    char raw[33]{};
+    link_ = openNetwork() ? wire::wifi(raw) : Wifi::Unknown;
+    printableSsid(raw, name_);
+}
+
+const char* Transport::network() const {
+    if (onNetwork()) return name_;
+    return link_ == Wifi::Offline   ? "Not connected"
+           : link_ == Wifi::Joining ? "Connecting"
+                                    : "Name unavailable";
+}
+
 bool Transport::start(const char* ip, uint32_t now, bool automatic) {
     stop();
     automatic_ = automatic;
@@ -246,18 +293,7 @@ bool Transport::start(const char* ip, uint32_t now, bool automatic) {
         return false;
     }
 #ifdef __vita__
-    if (sceSysmoduleIsLoaded(SCE_SYSMODULE_NET) != SCE_SYSMODULE_LOADED) {
-        if (sceSysmoduleLoadModule(SCE_SYSMODULE_NET) < 0) {
-            status_ = "Network unavailable";
-            return false;
-        }
-        module_ = true;
-    }
-    SceNetInitParam params{wire::pool, sizeof wire::pool, 0};
-    net_ = sceNetInit(&params) >= 0;
-    ctl_ = net_ && sceNetCtlInit() >= 0;
-    if (!ctl_) {
-        stop();
+    if (!openNetwork()) {
         status_ = "Network unavailable";
         return false;
     }
@@ -284,14 +320,18 @@ void Transport::closeSocket() {
 
 void Transport::stop() {
     closeSocket();
+    state_ = State::Off;
+    status_ = "Offline";
+}
+
+void Transport::shutdown() {
+    stop();
 #ifdef __vita__
     if (ctl_) sceNetCtlTerm();
     if (net_) sceNetTerm();
     if (module_) sceSysmoduleUnloadModule(SCE_SYSMODULE_NET);
     ctl_ = net_ = module_ = false;
 #endif
-    state_ = State::Off;
-    status_ = "Offline";
 }
 
 void Transport::fail(const char* reason, uint32_t now) {
@@ -342,7 +382,8 @@ void Transport::poll(Telemetry& t, uint32_t now, Gauge priority) {
     // before processing packets, including the first frame after a resume.
     if ((automatic_ && state_ != State::Wifi) || due(now, wifiCheck_)) {
         wifiCheck_ = now + 500;
-        const Wifi link = wire::wifi();
+        updateNetwork();
+        const Wifi link = link_;
         const bool match =
             link == Wifi::Enet ||
             (!automatic_ && (link == Wifi::Variant || (manualIp_ && link == Wifi::Other)));

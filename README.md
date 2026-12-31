@@ -22,7 +22,7 @@ Put boost or a tachometer in the center, choose four side gauges and check the l
 - **Simulator** built in, so you can try everything without a car
 - **Read-only ENET connection** over Wi-Fi (experimental)
 
-**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press. **Triangle** in Garage returns to the dashboard instead of opening Vita Settings, which closed the app.
+**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press. Garage shows the name of the Wi-Fi network the Vita is on. **Triangle** in Garage returns to the dashboard instead of opening Vita Settings, which closed the app.
 
 **New in 0.3.1** — Every F-series chassis has its own Garage illustration, drawn to its real proportions. The shift light starts with a slow yellow pulse, quickens through orange to red and pulses fast at the threshold. Restoring the factory redline is now a row on the Shift light page. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
@@ -150,6 +150,10 @@ Boost needs fresh values from **both** pressure sensors. BMVita never assumes se
 1. With the vehicle parked, connect your Wi-Fi ENET adapter and close other diagnostic clients. In **Vita Settings → Network → Wi-Fi Settings**, turn on Wi-Fi and save your adapter's `ENET_WIFI` network once. No internet connection is needed.
 2. Launch BMVita with **On launch → Auto ENET_WIFI**. The app requests a saved connection if necessary, waits for that exact network name and looks for the vehicle gateway. If you are already in Simulator on the adapter network, set **Garage → Data source** to **ENET**.
 3. Check **Grid**. **ENET connected** means at least one sensor replied. Dashes indicate missing or stale data. **Unavailable** means the controller reported no support for that reading. A failed connection never switches to simulated values.
+
+The top of Garage shows the Wi-Fi network the Vita is on, or **Not connected**. This is only the network name. The status at the top right tells you whether the adapter answers. Characters the font does not have appear as `?`.
+
+BMVita checks the name before it looks for the car, so it does not search your home Wi-Fi or a public network for one. **Auto ENET_WIFI** accepts only `ENET_WIFI`. Setting **Data source** to **ENET** also accepts names that begin with `ENET_WIFI_`. If your adapter uses another name, connect to it, enter its address under **Gateway IP**, then set **Data source** to **ENET**. A gateway address you enter yourself is used on whichever network the Vita is on, so check the name first.
 
 The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, quit BMVita, select your adapter in Vita Settings and open BMVita again. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
 

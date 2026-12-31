@@ -1,11 +1,14 @@
 """Offline package smoke checks. Run from any directory with Python 3."""
 from pathlib import Path
+from re import search
 from struct import unpack_from
 from sys import argv
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-assets = Path(__file__).resolve().parents[1] / "assets"
+root = Path(__file__).resolve().parents[1]
+assets = root / "assets"
+version = search(r"project\(BMVita VERSION ([\d.]+)", (root / "CMakeLists.txt").read_text())[1]
 
 
 def check(ok, message):
@@ -26,7 +29,7 @@ def sfo_values(buf):
     return values
 
 
-with ZipFile(argv[1] if len(argv) == 2 else "build-vita/BMVita.vpk") as archive:
+with ZipFile(argv[1] if len(argv) == 2 else root / f"build-vita/BMVita-{version}.vpk") as archive:
     check(archive.testzip() is None, "Invalid ZIP checksum")
     names = archive.namelist()
     check(len(names) == len(set(names)), "Duplicate package files")

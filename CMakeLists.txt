@@ -54,7 +54,7 @@ else()
         SceDisplay_stub SceCtrl_stub SceTouch_stub SceSysmem_stub SceIofilemgr_stub
         SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceAppMgr_stub SceSysmodule_stub m)
     vita_create_self(eboot.bin bmvita)
-    vita_create_vpk(BMVita.vpk BMVITA001 eboot.bin
+    vita_create_vpk(BMVita-${PROJECT_VERSION}.vpk BMVITA001 eboot.bin
         VERSION "00.31" NAME "BMVita"
         FILE assets/icon0.png sce_sys/icon0.png
         FILE assets/bg.png sce_sys/livearea/contents/bg.png

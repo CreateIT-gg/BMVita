@@ -54,7 +54,7 @@ Press **Triangle** on the dashboard to change color. The background stays true b
 
 ## Install and try it
 
-1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.1 uses title ID `BMVITA001` and Vita package version `00.31`. You can install over an earlier build.
+1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita-0.3.1.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.1 uses title ID `BMVITA001` and Vita package version `00.31`. You can install over an earlier build.
 2. Open BMVita. It starts in **Auto ENET_WIFI** by default. To try the dashboard without a car, press **Start** for Garage and choose **Data source → Use simulator**. Look for **SIMULATOR** in the top right.
 3. Push the left stick up for more simulated throttle or down for less. Let go to resume the automatic sweep. Tap a side gauge to swap it into the center.
 4. To stay offline next time, set **Garage → On launch → Simulator**. **Data source** changes the current session. **On launch** changes the next one.
@@ -160,7 +160,7 @@ export VITASDK=/path/to/vitasdk
 export PATH="$VITASDK/bin:$PATH"
 cmake -S . -B build-vita -DCMAKE_BUILD_TYPE=Release
 cmake --build build-vita --parallel
-python3 tools/verify_vpk.py build-vita/BMVita.vpk
+python3 tools/verify_vpk.py build-vita/BMVita-0.3.1.vpk
 ```
 
 The verifier checks the archive, metadata, native executable signature, LiveArea structure, fonts, licenses and artwork. It cannot confirm booting on a console.

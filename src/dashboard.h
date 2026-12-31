@@ -25,6 +25,7 @@ struct Input {
     uint32_t pressed = 0;
     int x = -1, y = -1;
     float throttle = -1.f;
+    uint32_t repeated = 0; // directions in pressed that come from holding
 };
 
 struct Series {

@@ -1,6 +1,6 @@
 # Automatic ENET startup · parked test
 
-**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S Clubman (F54), generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.1 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
+**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S Clubman (F54), generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.2 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
 
 ## Save the adapter once
 
@@ -13,7 +13,7 @@
 
 With the car stationary, open Grid and check which of the seven new channels have data. Speed can show zero and RPM can be zero with the engine stopped. The catalyst temperature and commanded mixture channels depend on ECU support. The local report lists the names of responding channels.
 
-Use **Garage → Data source → Use simulator** to try the shift light. In Garage press **R**, check the selected redline and choose **Pulse**. Press **Start** to save and **Circle** to return to the dashboard. Confirm **SIMULATOR** at the top, then push the left stick up. The edge should pulse slowly in yellow, quicken through orange to red, then pulse fast at the redline. Release the stick to resume the demo. No engine revving is needed.
+Set **Garage → Data source** to **Simulator** to try the shift light. In Garage press **R**, check the selected redline and choose **Pulse**. Press **Start** to save and **Circle** to return to the dashboard. Confirm **SIMULATOR** at the top, then push the left stick up. The edge should pulse slowly in yellow, quicken through orange to red, then pulse fast at the redline. Release the stick to resume the demo. No engine revving is needed.
 
 ## Test the next launch
 
@@ -21,7 +21,7 @@ Quit from Garage, then launch BMVita again without opening Settings. If the Vita
 
 If you see **Switch to ENET_WIFI**, press **Start**, then **Triangle** in Garage. Open Network → Wi-Fi Settings and select the adapter. Return to BMVita or reopen it. A launch using Auto ENET_WIFI requires the exact, case-sensitive SSID before discovery or a connection to a saved gateway IP. A network name alone cannot authenticate an open hotspot. Use your own adapter.
 
-**Data source → Use simulator** stops the current network session. **On launch → Simulator** sets future launches to stay offline. These are separate controls. To end the test, quit the app and disconnect the adapter when finished.
+Setting **Data source** to **Simulator** stops the current network session. **On launch → Simulator** sets future launches to stay offline. These are separate controls. To end the test, quit the app and disconnect the adapter when finished.
 
 ## Status guide
 
@@ -41,7 +41,7 @@ BMVita sends a standard HSFZ identification request on UDP 6811, then connects t
 
 **Manual addressing** is for a known local vehicle gateway. In Simulator, open Garage → Gateway IP. Use Left / Right to move between octets, Up / Down to change a value, L / R for steps of ten, then Cross to save or Circle to cancel. The initial address is an example. The Wi-Fi router address may differ from the vehicle gateway. Set ENET discovery back to Automatic to use gateway discovery again.
 
-An explicit **Data source → Connect to ENET** session retains the original behavior. It permits `ENET_WIFI_` variants for discovery, or a manually entered private or link-local gateway on the currently connected Wi-Fi. Check the network before starting manually. Explicit sessions have a 12-second Wi-Fi wait and up to two retries. Automatic launches always check for the exact name, even with a manual IP.
+A session started by switching **Data source** to **ENET** retains the original behavior. It permits `ENET_WIFI_` variants for discovery, or a manually entered private or link-local gateway on the currently connected Wi-Fi. Check the network before starting manually. Explicit sessions have a 12-second Wi-Fi wait and up to two retries. Automatic launches always check for the exact name, even with a manual IP.
 
 The app requests only allowlisted current-data PIDs and supported-PID maps and answers transport keepalives. It does not provide coding, actuator control, fault clearing, arbitrary commands or Bluetooth adapter support.
 

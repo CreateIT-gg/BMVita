@@ -52,7 +52,8 @@ struct Controls {
             if (first || ((held ^ previous) & directions)) {
                 repeatAt = now + 400;
             } else if ((held & directions) && static_cast<int32_t>(now - repeatAt) >= 0) {
-                input.pressed |= held & directions;
+                input.repeated = held & directions;
+                input.pressed |= input.repeated;
                 repeatAt = now + 120;
             }
             first = false;

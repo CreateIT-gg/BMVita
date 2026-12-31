@@ -8,7 +8,7 @@ if(NOT BMVITA_HOST AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     endif()
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE FILEPATH "Vita toolchain")
 endif()
-project(BMVita VERSION 0.3.1 LANGUAGES C CXX)
+project(BMVita VERSION 0.3.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -58,7 +58,7 @@ else()
     # and VitaShell passes it to the system installer, so updates must match.
     set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s CONTENT_ID=HB0001-BMVITA001_00-0000000000000000")
     vita_create_vpk(BMVita-${PROJECT_VERSION}.vpk BMVITA001 eboot.bin
-        VERSION "00.31" NAME "BMVita"
+        VERSION "00.32" NAME "BMVita"
         FILE assets/icon0.png sce_sys/icon0.png
         FILE assets/bg.png sce_sys/livearea/contents/bg.png
         FILE assets/startup.png sce_sys/livearea/contents/startup.png

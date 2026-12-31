@@ -22,9 +22,11 @@ Put boost or a tachometer in the center, choose four side gauges and check the l
 - **Simulator** built in, so you can try everything without a car
 - **Read-only ENET connection** over Wi-Fi (experimental)
 
+**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press.
+
 **New in 0.3.1** — Every F-series chassis has its own Garage illustration, drawn to its real proportions. The shift light starts with a slow yellow pulse, quickens through orange to red and pulses fast at the threshold. Restoring the factory redline is now a row on the Shift light page. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
-**Status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.1 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
+**Status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.2 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
 
 ## See it running
 
@@ -54,10 +56,10 @@ Press **Triangle** on the dashboard to change color. The background stays true b
 
 ## Install and try it
 
-1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita-0.3.1.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.1 uses title ID `BMVITA001` and Vita package version `00.31`. To update, install the new VPK over the old app. Your settings stay in `ux0:data/BMVita`.
+1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita-0.3.2.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.2 uses title ID `BMVITA001` and Vita package version `00.32`. To update, install the new VPK over the old app. Your settings stay in `ux0:data/BMVita`.
 
    **Two BMVita icons after an update?** Versions up to 0.3.0 did not all carry the same content ID, which is the likely cause. Delete every BMVita icon from the home screen once, then install the latest VPK. Settings are kept. From 0.3.1 on, every version uses the same ID.
-2. Open BMVita. It starts in **Auto ENET_WIFI** by default. To try the dashboard without a car, press **Start** for Garage and choose **Data source → Use simulator**. Look for **SIMULATOR** in the top right.
+2. Open BMVita. It starts in **Auto ENET_WIFI** by default. To try the dashboard without a car, press **Start** for Garage and set **Data source** to **Simulator** with **Left / Right**, **Cross** or a tap. Look for **SIMULATOR** in the top right.
 3. Push the left stick up for more simulated throttle or down for less. Let go to resume the automatic sweep. Tap a side gauge to swap it into the center.
 4. To stay offline next time, set **Garage → On launch → Simulator**. **Data source** changes the current session. **On launch** changes the next one.
 
@@ -146,7 +148,7 @@ Boost needs fresh values from **both** pressure sensors. BMVita never assumes se
 ## Connect to ENET_WIFI
 
 1. With the vehicle parked, connect your Wi-Fi ENET adapter and close other diagnostic clients. In **Vita Settings → Network → Wi-Fi Settings**, turn on Wi-Fi and save your adapter's `ENET_WIFI` network once. No internet connection is needed.
-2. Launch BMVita with **On launch → Auto ENET_WIFI**. The app requests a saved connection if necessary, waits for that exact network name and looks for the vehicle gateway. If you are already in Simulator on the adapter network, choose **Garage → Data source → Connect to ENET**.
+2. Launch BMVita with **On launch → Auto ENET_WIFI**. The app requests a saved connection if necessary, waits for that exact network name and looks for the vehicle gateway. If you are already in Simulator on the adapter network, set **Garage → Data source** to **ENET**.
 3. Check **Grid**. **ENET connected** means at least one sensor replied. Dashes indicate missing or stale data. **Unavailable** means the controller reported no support for that reading. A failed connection never switches to simulated values.
 
 The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Start → Triangle** and select your adapter manually. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
@@ -162,7 +164,7 @@ export VITASDK=/path/to/vitasdk
 export PATH="$VITASDK/bin:$PATH"
 cmake -S . -B build-vita -DCMAKE_BUILD_TYPE=Release
 cmake --build build-vita --parallel
-python3 tools/verify_vpk.py build-vita/BMVita-0.3.1.vpk
+python3 tools/verify_vpk.py build-vita/BMVita-0.3.2.vpk
 ```
 
 The verifier checks the archive, metadata, native executable signature, LiveArea structure, fonts, licenses and artwork. It cannot confirm booting on a console.

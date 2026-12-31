@@ -823,7 +823,7 @@ void Dashboard::garage() {
     const char* names[garageRows] = {"Data source", "Theme",          "Units",
                                      "Side gauges", "ENET discovery", "Gateway IP",
                                      "On launch",   "Reset peaks",    "Quit BMVita"};
-    const char* choices[garageRows] = {demo ? "Connect to ENET" : "Use simulator",
+    const char* choices[garageRows] = {demo ? "Simulator" : "ENET",
                                        a.name,
                                        cfg.metric ? "Metric" : "US",
                                        cfg.bars ? "Segments" : "Mini charts",
@@ -857,7 +857,8 @@ void Dashboard::garage() {
     p.label(626, 371, 12, "Shift light", soft);
     p.label(912, 371, 13, value, a.main, RightEdge, Sans, 0, 190);
     const char* help[garageRows][2] = {
-        {"Save ENET_WIFI in Vita Settings.", "Park before connecting."},
+        {demo ? "Simulated readings, no car needed." : "Save ENET_WIFI in Vita Settings.",
+         demo ? "Switch to ENET for the car." : "Park before connecting."},
         {"Press Triangle on the dashboard", "to cycle colors."},
         {"US uses psi, mph and Fahrenheit.", "Metric uses bar, km/h and Celsius."},
         {"Charts show the last 12 seconds.", "Segments follow the dial range."},

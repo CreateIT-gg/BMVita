@@ -35,7 +35,7 @@ with ZipFile(argv[1] if len(argv) == 2 else root / f"build-vita/BMVita-{version}
     check(len(names) == len(set(names)), "Duplicate package files")
     sfo = sfo_values(archive.read("sce_sys/param.sfo"))
     for key, value in (("TITLE_ID", "BMVITA001"), ("CONTENT_ID", "HB0001-BMVITA001_00-0000000000000000"),
-                       ("CATEGORY", "gd"), ("TITLE", "BMVita"), ("APP_VER", "00.31")):
+                       ("CATEGORY", "gd"), ("TITLE", "BMVita"), ("APP_VER", "00.32")):
         check(sfo[key] == value, f"Unexpected {key}")
     check(archive.read("eboot.bin")[:4] == b"SCE\0", "Invalid SELF signature")
     prefix = "sce_sys/livearea/contents/"

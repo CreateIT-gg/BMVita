@@ -246,8 +246,32 @@ int main() {
         step(Square);
     }
     step(Start);
-    step(Cross);
+    // Data source shows what is in use. Left, Right, Cross and a tap each
+    // switch it once and stay in Garage, so it can be switched straight back.
+    for (uint32_t key : {Right, Left, Cross}) {
+        step(key);
+        assert(!dashboard.isDemo() && !dashboard.reading(BOOST).valid);
+        step(key);
+        assert(dashboard.isDemo() && dashboard.reading(BOOST).valid);
+    }
+    step(0, 250, 128);
     assert(!dashboard.isDemo());
+    step(0, 250, 128);
+    assert(dashboard.isDemo());
+    // Holding a direction repeats it, but must not switch again.
+    step(Right);
+    for (int i = 0; i < 10; ++i) {
+        assert(dashboard.frame(now, Input{Right, -1, -1, -1.f, Right}, pixels));
+        now += 120;
+        assert(!dashboard.isDemo());
+    }
+    // Still in Garage: Down reaches Theme.
+    const int theme = s.theme;
+    step(Down);
+    step(Right);
+    assert(s.theme == (theme + 1) % 5 && !dashboard.isDemo());
+    step(Up);
+    step(Circle);
     for (int i = 0; i < COUNT; i++)
         assert(!dashboard.reading(Gauge(i)).valid);
     now += 40000;
@@ -256,6 +280,7 @@ int main() {
     step(Start);
     step(Cross);
     assert(dashboard.isDemo() && dashboard.reading(BOOST).valid);
+    step(Circle);
     step(Start);
     step(Up);
     step(Cross);

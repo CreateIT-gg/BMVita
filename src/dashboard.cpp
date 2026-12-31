@@ -103,7 +103,6 @@ void Dashboard::switchSource(bool automatic) {
         transport.start(addr, now, automaticSession);
         report();
     }
-    screen = Run;
 }
 void Dashboard::report() {
 #ifdef __vita__
@@ -137,7 +136,7 @@ void Dashboard::report() {
         return;
     }
     if (!reportLines)
-        fprintf(f, "BMVita 0.3.1  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
+        fprintf(f, "BMVita 0.3.2  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
                 automaticSession ? "startup" : "manual start", cfg.manual ? "manual" : "automatic");
     fprintf(f, "%lu  %s  |", static_cast<unsigned long>(now - sessionStart), status);
     for (int i = 0; i < COUNT; i++)
@@ -232,7 +231,9 @@ bool Dashboard::input(Input in) {
         if (!step) return true;
         switch (row) {
         case 0:
-            if (k & Cross) switchSource();
+            // One press, one switch. Holding a direction must not keep
+            // restarting the connection.
+            if (k & ~in.repeated & (Left | Right | Cross)) switchSource();
             return true;
         case 1:
             cfg.theme = cycle(cfg.theme + step, 5);
@@ -245,14 +246,14 @@ bool Dashboard::input(Input in) {
             break;
         case 4:
             if (!demo) {
-                toast("Switch to demo to edit");
+                toast("Use Simulator to edit");
                 return true;
             }
             cfg.manual = !cfg.manual;
             break;
         case 5:
             if (!demo) {
-                toast("Switch to demo to edit");
+                toast("Use Simulator to edit");
                 return true;
             }
             if (k & Cross) {

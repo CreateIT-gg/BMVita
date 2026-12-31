@@ -1,0 +1,90 @@
+#pragma once
+#include "paint.h"
+#include "settings.h"
+#include "transport.h"
+
+namespace bm {
+enum Key : uint32_t {
+    Left = 1,
+    Right = 2,
+    Up = 4,
+    Down = 8,
+    Cross = 16,
+    Circle = 32,
+    Square = 64,
+    Triangle = 128,
+    L = 256,
+    R = 512,
+    Start = 1024,
+    Select = 2048
+};
+struct Input {
+    uint32_t pressed = 0;
+    int x = -1, y = -1;
+    float throttle = -1.f;
+};
+
+struct Series {
+    static constexpr int N = 150; // 30 seconds at 5 Hz
+    float values[N]{};
+    int head = 0;
+    void clear();
+    void push(float v);
+    float at(int i) const { return values[(head + i) % N]; }
+};
+
+class Dashboard {
+  public:
+    bool init(const char* settingsPath = nullptr);
+    bool frame(uint32_t nowMs, const Input& input, uint32_t* rgba);
+    void shutdown();
+    const Settings& settings() const { return cfg; }
+    bool isDemo() const { return demo; }
+    Reading reading(Gauge g) const { return data.get(g); }
+
+  private:
+    enum Screen { Run, Arrange, Setup, Address, Exit };
+    Settings cfg;
+    Transport transport;
+    Telemetry data;
+    Series series[COUNT];
+    Paint p;
+    Screen screen = Run;
+    uint32_t now = 0, lastSample = 0, changedAt = 0, toastAt = 0;
+    bool dirty = false, demo = true, sampled = false;
+    int cursor = 0, slot = 0, row = 0, octet = 0;
+    int draft[4]{};
+    const char* path = nullptr;
+    const char* message = nullptr;
+    // Cached decorative background and dial face. No per-pixel trigonometry
+    // in the render loop.
+    int cachedTheme = -1, cachedDial = -1;
+    alignas(64) Color backdrop[W * H]{};
+    alignas(64) Color dial[400 * 400]{};
+    Color art[320 * 172]{};
+    bool artLoaded = false;
+    // One small local report per explicit ENET attempt, no packet data.
+    const char* lastStatus = nullptr;
+    uint32_t sessionStart = 0;
+    unsigned seen = 0, reportLines = 0;
+    void report();
+    void changed();
+    void save();
+    void assign(int which, Gauge g);
+    void setLayout(int n);
+    void switchSource();
+    void resetPeaks();
+    void toast(const char* text);
+    bool input(Input in);
+    void draw();
+    void header();
+    void footer();
+    void drive();
+    void face(Gauge g);
+    void grid();
+    void trace();
+    void garage();
+    void graph(Gauge g, int x, int y, int w, int h, Color c, bool large);
+    void icon(Gauge g, int x, int y, Color c);
+};
+} // namespace bm

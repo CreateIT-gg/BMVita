@@ -30,6 +30,8 @@ bool Dashboard::init(const char* settingsPath, Launch mode) {
     cursor = cfg.slots[0];
     for (auto& s : series)
         s.clear();
+    for (int i = 0; i < COUNT; i++)
+        motion.level[i] = motion.low[i] = motion.high[i] = NAN;
 #ifdef __vita__
     FILE* artFile = fopen("app0:assets/garage.rgba", "rb");
 #else
@@ -133,7 +135,7 @@ void Dashboard::report() {
         return;
     }
     if (!reportLines)
-        fprintf(f, "BMVita 0.2.0  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
+        fprintf(f, "BMVita 0.2.1  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
                 automaticSession ? "startup" : "manual start", cfg.manual ? "manual" : "automatic");
     fprintf(f, "%lu  %s  |", static_cast<unsigned long>(now - sessionStart), status);
     for (int i = 0; i < COUNT; i++)

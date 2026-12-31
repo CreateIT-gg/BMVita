@@ -21,7 +21,11 @@ class Paint {
     void rect(int x, int y, int w, int h, Color c);
     void box(int x, int y, int w, int h, int radius, Color top, Color bottom);
     void line(float x, float y, float x2, float y2, float width, Color c, int alpha = 255);
-    void disc(int cx, int cy, int radius, Color color);
+    void disc(float cx, float cy, float radius, Color color);
+    // Soft radial falloff for highlights on the black background.
+    void glow(float cx, float cy, float radius, Color color, int alpha);
+    // Scale rows toward black, 256 leaves them unchanged.
+    void dim(int top, int bottom, int level);
     void ring(int cx, int cy, float r, float width, Color c, int alpha = 255);
     void label(int x, int cy, int size, const char* str, Color c, Align a = LeftEdge,
                Face face = Sans, int tracking = 0, int maxWidth = 0);

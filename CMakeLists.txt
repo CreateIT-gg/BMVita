@@ -8,7 +8,7 @@ if(NOT BMVITA_HOST AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     endif()
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE FILEPATH "Vita toolchain")
 endif()
-project(BMVita VERSION 0.2.0 LANGUAGES C CXX)
+project(BMVita VERSION 0.2.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -51,7 +51,7 @@ else()
         SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceAppMgr_stub SceSysmodule_stub m)
     vita_create_self(eboot.bin bmvita)
     vita_create_vpk(BMVita.vpk BMVITA001 eboot.bin
-        VERSION "00.20" NAME "BMVita"
+        VERSION "00.21" NAME "BMVita"
         FILE assets/icon0.png sce_sys/icon0.png
         FILE assets/bg.png sce_sys/livearea/contents/bg.png
         FILE assets/startup.png sce_sys/livearea/contents/startup.png

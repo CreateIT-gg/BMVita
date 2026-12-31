@@ -31,7 +31,7 @@ with ZipFile(argv[1] if len(argv) == 2 else "build-vita/BMVita.vpk") as archive:
     names = archive.namelist()
     check(len(names) == len(set(names)), "Duplicate package files")
     sfo = sfo_values(archive.read("sce_sys/param.sfo"))
-    for key, value in (("TITLE_ID", "BMVITA001"), ("TITLE", "BMVita"), ("APP_VER", "00.20")):
+    for key, value in (("TITLE_ID", "BMVITA001"), ("TITLE", "BMVita"), ("APP_VER", "00.21")):
         check(sfo[key] == value, f"Unexpected {key}")
     check(archive.read("eboot.bin")[:4] == b"SCE\0", "Invalid SELF signature")
     prefix = "sce_sys/livearea/contents/"

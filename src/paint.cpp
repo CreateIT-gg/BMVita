@@ -46,6 +46,18 @@ Glyph& glyph(int height, Face face, unsigned char ch) {
     stbtt_GetCodepointHMetrics(f, cp, &adv, nullptr);
     g.advance = int(adv * scale + 0.5f);
     g.mask = stbtt_GetCodepointBitmap(f, scale, scale, cp, &g.w, &g.h, &g.x, &g.y);
+    // Give readout digits one shared width so changing values hold still.
+    if (face == Display && ch >= '0' && ch <= '9') {
+        int widest = 0;
+        for (int digit = '0'; digit <= '9'; ++digit) {
+            int width = 0;
+            stbtt_GetCodepointHMetrics(f, digit, &width, nullptr);
+            widest = std::max(widest, width);
+        }
+        const int cell = int(widest * scale + 0.5f);
+        g.x += (cell - g.advance) / 2;
+        g.advance = cell;
+    }
     g.ready = true;
     return g;
 }
@@ -95,13 +107,19 @@ void Paint::rect(int x, int y, int w, int h, Color c) {
 void Paint::box(int x, int y, int w, int h, int r, Color top, Color bottom) {
     r = std::max(0, std::min(r, std::min(w, h) / 2));
     for (int i = 0; i < h; i++) {
-        Color c = mix(top, bottom, i * 255 / std::max(1, h - 1));
-        float d = r - std::min(i, h - 1 - i) - 0.5f;
-        float start = (d > 0) ? r - sqrtf(r * r - d * d) : 0;
-        int l = int(start), a = 255 - int((start - l) * 255);
-        rect(x + l + 1, y + i, w - 2 * l - 2, 1, c);
-        pixel(x + l, y + i, c, a);
-        pixel(x + w - 1 - l, y + i, c, a);
+        Color c = top == bottom ? top : mix(top, bottom, i * 255 / std::max(1, h - 1));
+        const float dy = r - std::min(i, h - 1 - i) - 0.5f;
+        if (dy <= 0) {
+            rect(x, y + i, w, 1, c);
+            continue;
+        }
+        rect(x + r, y + i, w - 2 * r, 1, c);
+        for (int j = 0; j < r; j++) {
+            const float dx = r - j - 0.5f;
+            const int a = int(255 * std::clamp(r + 0.5f - sqrtf(dx * dx + dy * dy), 0.f, 1.f));
+            pixel(x + j, y + i, c, a);
+            pixel(x + w - 1 - j, y + i, c, a);
+        }
     }
 }
 // Walk the major axis, limiting work to the narrow strip around a stroke.
@@ -128,13 +146,27 @@ void Paint::line(float x, float y, float x2, float y2, float width, Color c, int
         }
     }
 }
-void Paint::disc(int x, int y, int r, Color c) {
-    for (int i = -r; i <= r; i++) {
-        float edge = sqrtf((r + 0.5f) * (r + 0.5f) - i * i);
-        int n = int(edge);
-        rect(x - n + 1, y + i, n * 2 - 1, 1, c);
-        pixel(x - n, y + i, c, int(255 * (edge - n)));
-        pixel(x + n, y + i, c, int(255 * (edge - n)));
+void Paint::disc(float x, float y, float r, Color c) {
+    for (int j = int(y - r) - 1; j <= int(y + r) + 1; j++)
+        for (int i = int(x - r) - 1; i <= int(x + r) + 1; i++) {
+            const float d = sqrtf((i - x) * (i - x) + (j - y) * (j - y));
+            pixel(i, j, c, int(255 * std::clamp(r + 0.5f - d, 0.f, 1.f)));
+        }
+}
+void Paint::glow(float x, float y, float r, Color c, int alpha) {
+    const float inv = 1.f / (r * r);
+    for (int j = int(y - r); j <= int(y + r) + 1; j++)
+        for (int i = int(x - r); i <= int(x + r) + 1; i++) {
+            const float q = 1.f - ((i - x) * (i - x) + (j - y) * (j - y)) * inv;
+            if (q > 0) pixel(i, j, c, int(alpha * q * q));
+        }
+}
+void Paint::dim(int top, int bottom, int level) {
+    const unsigned k = std::clamp(level, 0, 256);
+    for (auto *d = pixels + top * W, *end = pixels + bottom * W; d != end; ++d) {
+        const Color c = *d;
+        *d = 0xff000000 | ((((c & 0xff00ff) * k) >> 8) & 0xff00ff) |
+             ((((c & 0xff00) * k) >> 8) & 0xff00);
     }
 }
 void Paint::ring(int cx, int cy, float r, float width, Color c, int alpha) {

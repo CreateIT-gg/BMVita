@@ -2,6 +2,7 @@
 #include "paint.h"
 #include "settings.h"
 #include "transport.h"
+#include <cmath>
 
 namespace bm {
 enum Key : uint32_t {
@@ -58,11 +59,19 @@ class Dashboard {
     int draft[4]{};
     const char* path = nullptr;
     const char* message = nullptr;
-    // Cached decorative background and dial face. No per-pixel trigonometry
-    // in the render loop.
+    // Cached static dial face. No per-pixel trigonometry in the render loop.
     int cachedTheme = -1, cachedDial = -1;
-    alignas(64) Color backdrop[W * H]{};
     alignas(64) Color dial[400 * 400]{};
+    // Presentation only. Numbers, peaks and input never read these values.
+    struct Motion {
+        uint32_t last = 0, viewAt = 0;
+        int view = -1;
+        bool metric = false, fading = false;
+        float needle = NAN, level[COUNT], low[COUNT], high[COUNT];
+        float tab = NAN, row = NAN, x = NAN, y = NAN;
+        float quick = 1, smooth = 1; // easing factors for this frame
+    } motion;
+    void animate();
     Color art[320 * 172]{};
     bool artLoaded = false;
     static constexpr int garageTop = 107, garageStep = 41, garageRows = 9;
@@ -89,6 +98,7 @@ class Dashboard {
     void trace();
     void garage();
     void graph(Gauge g, int x, int y, int w, int h, Color c, bool large);
+    int fit(Gauge g, int size, int tracking, int limit);
     void icon(Gauge g, int x, int y, Color c);
 };
 } // namespace bm

@@ -2,11 +2,13 @@
 
 A standalone PS Vita instrument panel for a 2019 MINI Cooper S. Put boost in the center, tap a side gauge to swap it in, or follow one sensor across a 30-second trace. Everything runs on the Vita. No phone, Android Auto, Vita Auto plugin, server or account is required.
 
-[Download the 0.2.0 preview](https://github.com/CreateIT-gg/BMVita/releases/tag/v0.2.0) · [Parked test guide](docs/parked-test.md) · [Build from source](#build-from-source)
+[Download the 0.2.1 preview](https://github.com/CreateIT-gg/BMVita/releases/tag/v0.2.1) · [Parked test guide](docs/parked-test.md) · [Build from source](#build-from-source)
 
 ![BMVita Drive view with simulator readings and the Sunset palette](docs/drive.png)
 
-**New in 0.2.0 — automatic ENET startup.** Save `ENET_WIFI` once in Vita Wi-Fi Settings. With Wi-Fi on, launch BMVita and it will request a saved network connection if needed, wait for the exact SSID, find the adapter and start reading the engine automatically. Missing readings stay blank. An upgrade from 0.1.0 keeps your gauge layout and enables automatic startup.
+**New in 0.2.1 — OLED redesign.** A true black background, a glowing continuous dial, larger fixed-width numbers and more vivid themes. The needle, bars, highlights and charts now move smoothly. Numerical readings are never smoothed, and gauges still go blank as soon as data is lost. Controls, settings and connection behavior are unchanged.
+
+**Since 0.2.0 — automatic ENET startup.** Save `ENET_WIFI` once in Vita Wi-Fi Settings. With Wi-Fi on, launch BMVita and it will request a saved network connection if needed, wait for the exact SSID, find the adapter and start reading the engine automatically. Missing readings stay blank. An upgrade from 0.1.0 keeps your gauge layout and enables automatic startup.
 
 The [Vita chooses the strongest saved access point](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Start** and then **Triangle** in Garage to open Vita Settings and pick `ENET_WIFI`. The app leaves your saved networks alone. To stay offline on future launches, select **Garage → On launch → Simulator**.
 
@@ -34,7 +36,7 @@ Gauge availability depends on the engine controller. Boost requires fresh readin
 ## Install and play
 
 1. Copy `BMVita.vpk` from the release to `ux0:VPK/BMVita.vpk` with VitaShell. Create the folder if needed.
-2. Exit USB mode, open the VPK in VitaShell and install it. Look for the orange needle icon. The title ID is `BMVITA001` and Vita package version is `00.20`.
+2. Exit USB mode, open the VPK in VitaShell and install it. Look for the orange needle icon. The title ID is `BMVITA001` and Vita package version is `00.21`.
 3. With the vehicle parked, join `ENET_WIFI` in Vita Wi-Fi Settings once. Leave Wi-Fi on. Launch BMVita. If you saved the network before, just launch the app. See the [parked test guide](docs/parked-test.md) for the connection status and troubleshooting.
 4. Press **Start** for Garage. **Data source → Use simulator** stops the current session and lets you try the gauges offline. Push the left stick up for more throttle and down for less. Center it to resume the automatic cycle.
 5. Adjust **On launch** separately to set the next launch mode. Choose Sunset, Glacier, Matcha, Arcade or Rally. Set US or metric units and choose mini charts or segmented bars. Preferences persist in `ux0:data/BMVita/settings.ini` with a backup. No system plugin, configuration edit or reboot is required.

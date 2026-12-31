@@ -113,7 +113,7 @@ int main(int, char**) {
     int result = 1;
     if (!screen) {
         result = sdlError();
-    } else if (!dashboard.init()) {
+    } else if (!dashboard.init(nullptr, bm::Launch::Simulator)) {
         std::fputs("BMVita dashboard initialization failed.\n", stderr);
     } else {
         result = run(renderer, screen);

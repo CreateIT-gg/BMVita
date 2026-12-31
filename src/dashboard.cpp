@@ -3,6 +3,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#ifdef __vita__
+#include <psp2/appmgr.h>
+#endif
 
 namespace bm {
 namespace {
@@ -18,7 +21,7 @@ void Series::push(float v) {
     values[head] = v;
     head = (head + 1) % N;
 }
-bool Dashboard::init(const char* settingsPath) {
+bool Dashboard::init(const char* settingsPath, Launch mode) {
 #ifdef __vita__
     if (!settingsPath) settingsPath = "ux0:data/BMVita/settings.ini";
 #endif
@@ -36,7 +39,11 @@ bool Dashboard::init(const char* settingsPath) {
         artLoaded = fread(art, sizeof art, 1, artFile) == 1;
         fclose(artFile);
     }
-    return p.init();
+    if (!p.init()) return false;
+    // Arm before frame zero, so a live launch cannot display even one
+    // simulator reading. The desktop preview opts into offline simulation.
+    if (mode == Launch::Saved && cfg.autoStart) switchSource(true);
+    return true;
 }
 void Dashboard::shutdown() {
     transport.stop();
@@ -73,7 +80,7 @@ void Dashboard::setLayout(int n) {
     screen = Run;
     changed();
 }
-void Dashboard::switchSource() {
+void Dashboard::switchSource(bool automatic) {
     transport.stop();
     data.reset();
     for (auto& s : series)
@@ -81,15 +88,16 @@ void Dashboard::switchSource() {
     sampled = false;
     message = nullptr;
     demo = !demo;
+    automaticSession = automatic && !demo;
     if (!demo) {
         char addr[16]{};
         if (cfg.manual)
             snprintf(addr, sizeof addr, "%d.%d.%d.%d", cfg.ip[0], cfg.ip[1], cfg.ip[2], cfg.ip[3]);
         // A failed connection is still in ENET mode. Never substitute a simulation.
         sessionStart = now;
-        seen = reportLines = 0;
+        seen = reportLines = loggedJoins = 0;
         lastStatus = nullptr;
-        transport.start(addr, now);
+        transport.start(addr, now, automaticSession);
         report();
     }
     screen = Run;
@@ -105,18 +113,36 @@ void Dashboard::report() {
     if (reportLines >= 64 || (lastStatus == status && available == seen)) return;
     lastStatus = status;
     seen = available;
-    FILE* f = fopen("ux0:data/BMVita/enet.log", reportLines ? "a" : "w");
+    const char* log = "ux0:data/BMVita/enet.log";
+    const char* previous = "ux0:data/BMVita/enet-previous.log";
+    if (!reportLines) {
+        if (FILE* prior = fopen(log, "rb")) {
+            fclose(prior);
+            std::remove(previous);
+            if (std::rename(log, previous) != 0) {
+                reportLines = 64;
+                toast("Could not rotate ENET report");
+                return;
+            }
+        }
+    }
+    FILE* f = fopen(log, reportLines ? "a" : "w");
     if (!f) {
         reportLines = 64;
         toast("Could not save ENET report");
         return;
     }
     if (!reportLines)
-        fprintf(f, "BMVita 0.1.0  %s discovery  | elapsed ms, state, gauges seen so far\n",
-                cfg.manual ? "manual" : "automatic");
+        fprintf(f, "BMVita 0.2.0  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
+                automaticSession ? "startup" : "manual start", cfg.manual ? "manual" : "automatic");
     fprintf(f, "%lu  %s  |", static_cast<unsigned long>(now - sessionStart), status);
     for (int i = 0; i < COUNT; i++)
         if (seen & (1u << i)) fprintf(f, " %s", names[i]);
+    if (loggedJoins != transport.joinRequests()) {
+        loggedJoins = transport.joinRequests();
+        fprintf(f, "  | join %u rc 0x%08x", loggedJoins,
+                static_cast<unsigned>(transport.joinResult()));
+    }
     fputc('\n', f);
     fclose(f);
     ++reportLines;
@@ -167,11 +193,21 @@ bool Dashboard::input(Input in) {
             save();
             return true;
         }
-        if (x >= 42 && x < 590 && y >= 116 && y < 468) {
-            row = (y - 116) / 44;
+        if (k & Triangle) {
+#ifdef __vita__
+            save();
+            if (sceAppMgrLaunchAppByUri(0xFFFFF, "settings_dlg:") < 0)
+                toast("Open Settings from LiveArea");
+#else
+            toast("Settings requires a Vita");
+#endif
+            return true;
+        }
+        if (x >= 42 && x < 590 && y >= garageTop && y < garageTop + garageStep * garageRows) {
+            row = (y - garageTop) / garageStep;
             k |= Cross;
         }
-        row = cycle(row + bool(k & Down) - bool(k & Up), 8);
+        row = cycle(row + bool(k & Down) - bool(k & Up), garageRows);
         int step = (k & Left) ? -1 : (k & (Cross | Right)) ? 1 : 0;
         if (!step) return true;
         switch (row) {
@@ -206,12 +242,15 @@ bool Dashboard::input(Input in) {
             }
             return true;
         case 6:
+            cfg.autoStart = !cfg.autoStart;
+            break;
+        case 7:
             if (k & Cross) {
                 resetPeaks();
                 screen = Run;
             }
             return true;
-        case 7:
+        case 8:
             if (k & Cross) screen = Exit;
             return true;
         }

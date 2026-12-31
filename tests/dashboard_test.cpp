@@ -2,6 +2,9 @@
 #include <cassert>
 #include <cstdio>
 #include <set>
+#include <cstdlib>
+#include <string>
+#include <unistd.h>
 
 using namespace bm;
 static Dashboard dashboard;
@@ -17,8 +20,39 @@ static void step(uint32_t keys = 0, int x = -1, int y = -1, float throttle = -1.
     for (auto g : s.slots)
         assert(g >= 0 && g < COUNT && seen.insert(g).second);
 }
+static void launchPreference() {
+    char folder[] = "/tmp/bmvita-launch-XXXXXX";
+    assert(mkdtemp(folder));
+    const auto path = std::string(folder) + "/settings.ini";
+    static Dashboard live, simulator;
+    assert(live.init(path.c_str()));
+    assert(live.frame(0, Input{}, pixels));
+    assert(!live.isDemo() && live.settings().autoStart);
+    assert(!live.reading(BOOST).valid);
+    assert(live.frame(1, Input{Start}, pixels));
+    // The On launch touch row affects the next launch only.
+    assert(live.frame(2, Input{0, 250, 372}, pixels));
+    assert(!live.settings().autoStart && !live.isDemo());
+    assert(live.frame(3, Input{Circle}, pixels));
+    live.shutdown();
+
+    assert(simulator.init(path.c_str()));
+    assert(simulator.frame(0, Input{}, pixels));
+    assert(simulator.isDemo() && simulator.reading(BOOST).valid);
+    assert(simulator.frame(1, Input{Start}, pixels));
+    for (int i = 0; i < 3; ++i)
+        assert(simulator.frame(2 + i, Input{Up}, pixels));
+    assert(simulator.frame(5, Input{Cross}, pixels));
+    assert(simulator.settings().autoStart && simulator.isDemo());
+    simulator.shutdown();
+    Settings saved;
+    assert(saved.load(path.c_str()) && saved.autoStart);
+    assert(unlink((path + ".bak").c_str()) == 0);
+    assert(unlink(path.c_str()) == 0 && rmdir(folder) == 0);
+}
+
 int main() {
-    assert(dashboard.init());
+    assert(dashboard.init(nullptr, bm::Launch::Simulator));
     auto& s = dashboard.settings();
     step(0, -1, -1, 0.f);
     assert(dashboard.isDemo() && dashboard.reading(BOOST).value < 0);
@@ -93,5 +127,6 @@ int main() {
     step(Cross);
     assert(!dashboard.frame(now, Input{Cross}, pixels));
     dashboard.shutdown();
+    launchPreference();
     puts("Dashboard controls and demo isolation passed.");
 }

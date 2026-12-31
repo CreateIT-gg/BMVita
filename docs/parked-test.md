@@ -1,32 +1,44 @@
-# First parked test
+# Automatic ENET startup · parked test
 
-**Target equipment** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S, generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. This is the planned test configuration. Physical testing is pending.
+**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S, generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Physical testing is pending. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
 
-## First launch
+## Save the adapter once
 
-1. With the car parked, start BMVita in **Simulator**. Check the left stick, shoulder buttons, touchscreen and all three views.
-2. Change a color and a side gauge, leave Garage, then use **Start → Quit BMVita → Cross** and confirm. Reopen it and check that both preferences persisted. It should still say **Simulator**.
-3. Use the adapter according to its instructions. In the Vita's Wi-Fi settings, join the adapter's **ENET_WIFI** network. No internet connection or phone is needed. Use only your own adapter. Close other diagnostic clients. Do not use BMVita during vehicle programming or coding.
-4. With the vehicle awake for diagnostics, open BMVita and press **Start → Data source → Cross**. Leave **ENET discovery** on **Automatic** first. Simulated values, peaks and history are cleared immediately.
-5. Watch the upper-right status. Use **Grid** to see which readings arrive. Check the readings against a trusted instrument before relying on them. Do not attempt a boost run to test connectivity.
-6. Return to the simulator or quit to stop the session. Disconnect the open Wi-Fi adapter when finished. Save `ux0:data/BMVita/enet.log` before a second ENET attempt. A new attempt replaces the report.
+1. Park, connect your adapter according to its instructions and make sure the vehicle is awake for diagnostics. Close other diagnostic clients.
+2. On the Vita, open **Settings → Network → Wi-Fi Settings**, turn on Wi-Fi and select your own `ENET_WIFI` access point. Skip this step if it is already saved. The adapter does not need internet access.
+3. Launch BMVita with **On launch** set to **Auto ENET_WIFI**, the default for new installations and upgrades from 0.1.0. Do not press any buttons. Look for **Finding ENET**, **Checking sensors** and **ENET connected**. Some states may pass quickly.
+4. Use **Grid** to check individual readings. Dashes mean BMVita has no fresh value. Compare readings against a trusted instrument before relying on them. A stationary test is enough to evaluate connectivity.
 
-## Interpreting the result
+## Test the next launch
 
-| Display | What it establishes | Next check |
+Quit from Garage, then launch BMVita again without opening Settings. If the Vita is disconnected, BMVita requests a saved-profile connection on launch and at most once every 15 seconds while offline. It waits if the adapter comes up late. It never creates a profile or turns on the Wi-Fi radio. The [Vita selects among saved networks by signal strength](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). It can remain on a nearby home network. BMVita does not disconnect it or change your other profiles.
+
+If you see **Switch to ENET_WIFI**, press **Start**, then **Triangle** in Garage. Open Network → Wi-Fi Settings and select the adapter. Return to BMVita or reopen it. A launch using Auto ENET_WIFI requires the exact, case-sensitive SSID before discovery or a connection to a saved gateway IP. A network name alone cannot authenticate an open hotspot. Use your own adapter.
+
+**Data source → Use simulator** stops the current network session. **On launch → Simulator** sets future launches to stay offline. These are separate controls. To end the test, quit the app and disconnect the adapter when finished.
+
+## Status guide
+
+| Display | Meaning | Next check |
 | --- | --- | --- |
-| Simulator | No vehicle connection is active. | Use Garage to start ENET. |
-| Join ENET_WIFI | The expected Wi-Fi connection was unavailable. | Check the Vita's connection and SSID. |
-| No ENET reply | The adapter did not return a recognized discovery response. | Check that the vehicle is awake. If the gateway IP is documented, try manual discovery. |
-| ENET unavailable | Socket setup or connection failed. | Confirm the gateway and whether the adapter passes TCP 6801. |
-| No sensor reply / Mode 01 unsupported | The engine did not answer the requested standard reads, or declined this service. | Save the report. BMW-specific read mappings may be required. |
-| ENET connected | At least one sensor request received a valid response. | Check individual gauges. A connection does not imply support for all ten. |
-| Dashes / unavailable | A signal is missing, stale or explicitly unsupported. | Boost requires both manifold and ambient pressure. No synthetic value replaces missing live data. |
+| Waiting for ENET_WIFI / Joining Wi-Fi | Waiting for the Vita connection manager. | Confirm Wi-Fi is on and the adapter is powered and saved. |
+| Switch to ENET_WIFI | The Vita selected a different network. | Open Settings from Garage with Triangle and choose the adapter. |
+| No ENET reply / ENET unavailable | No recognized gateway response or a failed socket connection. | Allow time for the vehicle to wake up. Try a manual gateway only if you know its address. |
+| No sensor reply / Mode 01 unsupported | The engine did not answer these standard reads or declined the service. | Save the report. BMW-specific sensor mappings may be required. |
+| ENET connected | At least one sensor request got a valid reply. | Check the individual gauges. Boost requires fresh manifold and ambient pressures. |
+| Dashes / unavailable | Missing, stale or explicitly unsupported data. | A lost session invalidates readings immediately. No sample values are substituted. |
+| Simulator | No active vehicle session. | Use Garage to change the data source or the next launch mode. |
 
-Automatic discovery uses a standard HSFZ identification request on UDP 6811 on `ENET_WIFI` or an `ENET_WIFI_` suffixed network. The app connects to the responding local gateway over TCP 6801. It requests the engine at logical address 0x12 from tester 0xF4. These are assumptions to validate with the target vehicle. Two delayed retries are allowed after an unsuccessful connection. To retry manually, return to Simulator and select Connect to ENET again.
+## Connection details
 
-**Manual addressing** is for a known local vehicle gateway. In Simulator, open Garage → Gateway IP. Use Left / Right to move between octets, Up / Down to change a value, L / R for steps of ten, then Cross to save or Circle to cancel. The initial address is an example. Never assume the Wi-Fi router address is the vehicle gateway. Manual mode skips the SSID check and only accepts private or link-local IPv4 addresses. Set ENET discovery back to Automatic to restore the network name check.
+BMVita sends a standard HSFZ identification request on UDP 6811, then connects to the responding local gateway on TCP 6801. It addresses the engine at 0x12 from tester 0xF4. These are assumptions to validate on the target vehicle. Transient failures in an automatic session retry with increasing delays capped at 30 seconds. Explicit refusals, unsupported Mode 01 or no supported sensors stop polling. Quit or switch to the simulator to cancel at any time.
 
-The app only requests allowlisted current-data PIDs and supported-PID maps. It handles transport keepalives. There is no vehicle coding, actuator control, fault clearing, raw command console or Bluetooth adapter support. The iCar Pro 2S is outside the first build.
+**Manual addressing** is for a known local vehicle gateway. In Simulator, open Garage → Gateway IP. Use Left / Right to move between octets, Up / Down to change a value, L / R for steps of ten, then Cross to save or Circle to cancel. The initial address is an example. The Wi-Fi router address may differ from the vehicle gateway. Set ENET discovery back to Automatic to use gateway discovery again.
 
-The local report contains elapsed milliseconds, automatic/manual selection, status changes and the names of gauges that have produced a reading. It is capped at 64 entries. It omits the VIN, network addresses, raw messages and readings. Preferences are stored separately and can include a manually configured private address.
+An explicit **Data source → Connect to ENET** session retains the original behavior. It permits `ENET_WIFI_` variants for discovery, or a manually entered private or link-local gateway on the currently connected Wi-Fi. Check the network before starting manually. Explicit sessions have a 12-second Wi-Fi wait and up to two retries. Automatic launches always check for the exact name, even with a manual IP.
+
+The app requests only allowlisted current-data PIDs and supported-PID maps and answers transport keepalives. It does not provide coding, actuator control, fault clearing, arbitrary commands or Bluetooth adapter support.
+
+## Reports
+
+Each session writes `ux0:data/BMVita/enet.log` and keeps one previous report at `ux0:data/BMVita/enet-previous.log`. Save the relevant file before another test. Each report is capped at 64 status entries and records elapsed time, startup mode, discovery method, status changes, connection request results and names of gauges seen. It omits the VIN, SSID, network addresses, raw packets and sensor values. Preferences are stored separately and can include a manually configured private gateway address.

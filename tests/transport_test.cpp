@@ -22,8 +22,9 @@ using Bytes = std::vector<uint8_t>;
 
 namespace {
 struct Fake {
-    bool online = true, enet = true, eof = false;
-    int discoveries = 0, dials = 0, socket = -1, writable = 1;
+    Wifi network = Wifi::Enet;
+    bool eof = false;
+    int joins = 0, discoveries = 0, dials = 0, socket = -1, writable = 1;
     size_t chunk = 10;
     uint32_t source = 0xa9fe0102, target = 0;
     Bytes udp, tcp, out;
@@ -54,8 +55,13 @@ void push(const Bytes& b) {
 } // namespace
 
 namespace bm::wire {
-bool wifi(bool requireEnet) {
-    return adapter.online && (!requireEnet || adapter.enet);
+Wifi wifi() {
+    return adapter.network;
+}
+int requestJoin() {
+    CHECK(adapter.network == Wifi::Offline);
+    ++adapter.joins;
+    return 0;
 }
 int identify(const uint8_t* bytes, size_t size) {
     CHECK(adapter.socket < 0);
@@ -122,7 +128,7 @@ void addresses() {
           "192.168.555.1", "172.32.0.1", "127.0.0.1", "169.254.0.1", "169.254.255.1"})
         CHECK(!s.transport.start(ip, 0));
     CHECK(adapter.dials == 0);
-    adapter.enet = false;
+    adapter.network = Wifi::Other;
     CHECK(s.transport.start("", 0));
     for (unsigned ms = 0; ms <= 13000; ms += 100)
         s.poll(ms);
@@ -134,6 +140,102 @@ void addresses() {
     CHECK(adapter.target == 0xa9fe0c50);
     CHECK(s.transport.start("169.254.1.0", 0));
     CHECK(s.transport.start("169.254.254.255", 0));
+    CHECK(adapter.joins == 0);
+}
+
+void networks() {
+    CHECK(classifySsid(nullptr) == Wifi::Unknown);
+    CHECK(classifySsid("") == Wifi::Unknown);
+    CHECK(classifySsid("ENET_WIFI") == Wifi::Enet);
+    CHECK(classifySsid("ENET_WIFI_1234") == Wifi::Variant);
+    for (auto ssid : {"Home", "ENET", "enet_wifi", "ENET_WIFI ", "ENET_WIFI2", "XENET_WIFI"})
+        CHECK(classifySsid(ssid) == Wifi::Other);
+
+    // Explicit discovery still accepts a suffixed adapter. It never asks
+    // the system to join a network, even when completely offline.
+    Session s;
+    adapter.network = Wifi::Offline;
+    CHECK(s.transport.start("", 0));
+    for (uint32_t ms = 0; ms <= 20000; ms += 100)
+        s.poll(ms);
+    CHECK(s.status("Join ENET_WIFI") && !adapter.joins && !adapter.discoveries);
+    adapter.network = Wifi::Variant;
+    CHECK(s.transport.start("", 21000));
+    s.poll(21000);
+    CHECK(adapter.discoveries == 1 && !adapter.joins);
+}
+
+void automaticJoin() {
+    // A saved address must not bypass the SSID check during startup. Run the
+    // second case across the 32-bit timer wrap as well.
+    for (auto ip : {"", "192.168.4.1"}) {
+        Session s;
+        adapter.network = Wifi::Offline;
+        const uint32_t start = *ip ? UINT32_MAX - 5000 : 0;
+        CHECK(s.transport.start(ip, start, true));
+        for (uint32_t elapsed = 0; elapsed <= 30000; elapsed += 100) {
+            s.poll(start + elapsed);
+            CHECK(adapter.joins == 1 + int(elapsed / 15000));
+            CHECK(s.transport.joinRequests() == unsigned(adapter.joins));
+            CHECK(s.transport.joinResult() == 0);
+        }
+        uint32_t now = start + 30000;
+        for (auto state : {Wifi::Joining, Wifi::Other, Wifi::Variant, Wifi::Unknown}) {
+            adapter.network = state;
+            for (int i = 0; i < 40; ++i)
+                s.poll(now += 500);
+            CHECK(adapter.joins == 3 && !adapter.discoveries && !adapter.dials);
+            CHECK(adapter.socket < 0 && adapter.out.empty());
+        }
+        adapter.network = Wifi::Enet;
+        s.poll(now += 1000);
+        if (!*ip) {
+            CHECK(adapter.discoveries == 1);
+            adapter.udp = ident;
+            s.poll(++now);
+        }
+        s.poll(++now);
+        CHECK(adapter.dials == 1 && adapter.target == (*ip ? 0xc0a80401 : adapter.source));
+        CHECK(adapter.out == bitmapRequest && adapter.joins == 3);
+
+        // Recheck even within a single idle polling interval. A buffered
+        // answer must not trigger the next request on a different network.
+        adapter.out.clear();
+        push(coolantOnly);
+        adapter.network = Wifi::Variant;
+        s.poll(now + 40);
+        CHECK(adapter.socket < 0 && adapter.out.empty() && adapter.tcp == coolantOnly);
+    }
+}
+
+void automaticRetries() {
+    Session s;
+    adapter.writable = -1;
+    CHECK(s.transport.start("192.168.4.1", 0, true));
+    uint32_t now = 0, lastDial = 0;
+    // Continue through two cycles at maximum backoff before recovery.
+    while (now < 180000 && adapter.out.empty()) {
+        const int before = adapter.dials;
+        s.poll(now);
+        if (adapter.dials != before) {
+            if (before) CHECK(now - lastDial >= 1000 && now - lastDial <= 31000);
+            lastDial = now;
+            if (adapter.dials == 8) adapter.writable = 1;
+        }
+        now += 100;
+    }
+    CHECK(adapter.dials == 8 && adapter.out == bitmapRequest);
+
+    // A definitive ECU refusal must not trigger another automatic attempt.
+    push({0, 0, 0, 5, 0, 1, 0x12, 0xf4, 0x7f, 1, 0x11});
+    s.poll(now);
+    CHECK(s.status("Mode 01 unsupported") && adapter.socket < 0);
+    for (auto network : {Wifi::Enet, Wifi::Offline, Wifi::Enet}) {
+        adapter.network = network;
+        for (int i = 0; i < 120; ++i)
+            s.poll(now += 500);
+    }
+    CHECK(adapter.dials == 8 && !adapter.joins && adapter.out == bitmapRequest);
 }
 
 void discoveryAndStream() {
@@ -318,6 +420,7 @@ Bytes engineData(uint8_t pid) {
 
 void dashboardStream() {
     adapter = Fake{};
+    adapter.network = Wifi::Offline;
     static Dashboard dashboard;
     static uint32_t pixels[W * H];
     CHECK(dashboard.init());
@@ -326,66 +429,101 @@ void dashboardStream() {
         CHECK(dashboard.frame(now, Input{keys}, pixels));
         now += 40;
     };
+    auto checkWaiting = [&] {
+        CHECK(!dashboard.isDemo() && adapter.socket < 0);
+        for (int i = 0; i < COUNT; ++i)
+            CHECK(!dashboard.reading(Gauge(i)).valid);
+    };
+    checkWaiting();
     step();
-    CHECK(dashboard.isDemo() && adapter.discoveries == 0);
-    for (int i = 0; i < COUNT; ++i)
-        CHECK(dashboard.reading(Gauge(i)).valid);
-    step(Start);
-    step(Cross);
-    CHECK(!dashboard.isDemo() && adapter.discoveries == 1);
-    for (int i = 0; i < COUNT; ++i)
-        CHECK(!dashboard.reading(Gauge(i)).valid);
-    step(Square);
-    CHECK(dashboard.settings().layout == 1);
-    // Keep the empty grid as the reference for dashes. The header changes
-    // with connection status, so compare only the instrument area.
-    const auto grid = pixels + 68 * W;
-    const std::vector<uint32_t> empty(grid, pixels + 488 * W);
-    adapter.udp = ident;
+    checkWaiting();
+    CHECK(adapter.joins == 1 && !adapter.discoveries);
+    // Keep the empty instruments as a reference for dashes. The header
+    // changes with connection status, so compare only the instrument area.
+    const auto body = pixels + 68 * W;
+    const std::vector<uint32_t> empty(body, pixels + 488 * W);
+    now = 20000;
     step();
-    CHECK(adapter.dials == 1 && adapter.target == adapter.source);
-    step();
-    CHECK(adapter.out == bitmapRequest);
-    bool seen[256]{};
-    for (int frame = 0; frame < 25; ++frame) {
-        if (!adapter.out.empty()) {
-            CHECK(adapter.out.size() == bitmapRequest.size());
-            CHECK(std::equal(bitmapRequest.begin(), bitmapRequest.end() - 1, adapter.out.begin()));
-            const auto pid = adapter.out.back();
-            seen[pid] = true;
-            adapter.out.clear();
-            const auto data = engineData(pid);
-            push({0, 0, 0, uint8_t(4 + data.size()), 0, 1, 0x12, 0xf4, 0x41, pid});
-            push(data);
-        }
+    checkWaiting();
+    CHECK(adapter.joins == 2 && !adapter.discoveries);
+
+    // No button presses from launch through the second set of live readings.
+    for (int session : {1, 2}) {
+        adapter.network = Wifi::Enet;
+        now += 1000;
         step();
-    }
-    CHECK(seen[0] && seen[0x20] && seen[0x40] && seen[0x34]);
-    CHECK(!dashboard.isDemo() && !std::equal(empty.begin(), empty.end(), grid));
-    const float expected[] = {72, 80, 90, 20, 12.345f, 40, 88.5f, 0.875f, -6.25f, 12.5f};
-    static_assert(sizeof(expected) / sizeof(float) == COUNT, "all gauges covered");
-    for (int i = 0; i < COUNT; ++i) {
-        auto r = dashboard.reading(Gauge(i));
-        CHECK(r.valid && std::fabs(r.value - expected[i]) < 0.001f);
-        CHECK(r.low == r.value && r.high == r.value); // no simulator peaks
+        CHECK(adapter.discoveries == session);
+        adapter.udp = ident;
+        step();
+        CHECK(adapter.dials == session && adapter.target == adapter.source);
+        step();
+        CHECK(adapter.out == bitmapRequest);
+        bool seen[256]{};
+        for (int frame = 0; frame < 25; ++frame) {
+            if (!adapter.out.empty()) {
+                CHECK(adapter.out.size() == bitmapRequest.size());
+                CHECK(std::equal(bitmapRequest.begin(), bitmapRequest.end() - 1,
+                                 adapter.out.begin()));
+                const auto pid = adapter.out.back();
+                seen[pid] = true;
+                adapter.out.clear();
+                auto data = engineData(pid);
+                if (session == 2 && pid == 0x0b) data[0] = 185;
+                push({0, 0, 0, uint8_t(4 + data.size()), 0, 1, 0x12, 0xf4, 0x41, pid});
+                push(data);
+            }
+            step();
+        }
+        CHECK(seen[0] && seen[0x20] && seen[0x40] && seen[0x34]);
+        CHECK(!dashboard.isDemo() && !std::equal(empty.begin(), empty.end(), body));
+        const float boost = session == 1 ? 72.f : 90.f;
+        const float expected[] = {boost, 80, 90, 20, 12.345f, 40, 88.5f, 0.875f, -6.25f, 12.5f};
+        static_assert(sizeof(expected) / sizeof(float) == COUNT, "all gauges covered");
+        for (int i = 0; i < COUNT; ++i) {
+            auto r = dashboard.reading(Gauge(i));
+            CHECK(r.valid && std::fabs(r.value - expected[i]) < 0.001f);
+            CHECK(r.low == r.value && r.high == r.value); // no peaks from the previous connection
+        }
+
+        // A network switch and a TCP close must both clear fresh values on
+        // the very next frame, well before the normal freshness timeout.
+        adapter.out.clear();
+        if (session == 1)
+            adapter.network = Wifi::Other;
+        else
+            adapter.eof = true;
+        step();
+        checkWaiting();
+        CHECK(adapter.out.empty() && std::equal(empty.begin(), empty.end(), body));
+        if (session == 1) {
+            now += 60000;
+            step();
+            checkWaiting();
+            CHECK(adapter.joins == 2 && adapter.discoveries == 1 && adapter.dials == 1);
+        }
     }
 
-    adapter.eof = true;
+    // Selecting the simulator cancels a pending retry and all Wi-Fi work.
+    step(Start);
+    step(Cross);
+    adapter.network = Wifi::Offline;
+    now += 60000;
     step();
-    CHECK(adapter.socket < 0);
-    adapter.online = false;
-    now += 9000; // exceed even the slowest gauge's freshness window
+    CHECK(dashboard.isDemo() && dashboard.reading(BOOST).valid);
+    adapter.network = Wifi::Enet;
+    now += 60000;
     step();
-    CHECK(!dashboard.isDemo());
-    for (int i = 0; i < COUNT; ++i)
-        CHECK(!dashboard.reading(Gauge(i)).valid);
-    CHECK(std::equal(empty.begin(), empty.end(), grid));
+    CHECK(adapter.joins == 2 && adapter.discoveries == 2 && adapter.dials == 2);
+    CHECK(adapter.socket < 0 && adapter.out.empty());
     dashboard.shutdown();
 }
 } // namespace
 
 int main() {
     addresses();
+    networks();
+    automaticJoin();
+    automaticRetries();
     discoveryAndStream();
     refusal();
     lateReplies();

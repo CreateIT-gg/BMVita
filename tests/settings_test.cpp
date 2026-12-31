@@ -23,7 +23,8 @@ namespace {
 
 bool same(const Settings& a, const Settings& b) {
     return a.theme == b.theme && a.layout == b.layout && a.metric == b.metric && a.bars == b.bars &&
-           a.manual == b.manual && std::equal(std::begin(a.ip), std::end(a.ip), b.ip) &&
+           a.manual == b.manual && a.autoStart == b.autoStart &&
+           std::equal(std::begin(a.ip), std::end(a.ip), b.ip) &&
            std::equal(std::begin(a.slots), std::end(a.slots), b.slots);
 }
 
@@ -48,14 +49,17 @@ int main() {
     const char* path = primary.c_str();
     const Settings defaults;
     const Settings custom{
-        4, 2, true, true, true, {169, 254, 0, 255}, {LONG_TRIM, LOAD, SHORT_TRIM, LAMBDA, RAIL}};
+        4,    2, true, true, true, {169, 254, 0, 255}, {LONG_TRIM, LOAD, SHORT_TRIM, LAMBDA, RAIL},
+        false};
     Settings loaded;
-    CHECK(!loaded.load(path));
+    CHECK(!loaded.load(path) && loaded.autoStart);
     CHECK(!loaded.load(nullptr) && !loaded.save(""));
     CHECK(!loaded.save(std::string(600, 'a').c_str()));
     CHECK(custom.save(path));
     CHECK(loaded.load(path) && same(loaded, custom));
     const auto record = readFile(path);
+    CHECK(record.find("version=2\n") == 0);
+    CHECK(record.find("autoStart=0\n") != std::string::npos);
     CHECK(record.find("live") == std::string::npos);
 
     // Invalid saves leave a good record in place.
@@ -91,12 +95,40 @@ int main() {
         const size_t pos = data.find(key) + key.size();
         reject(data.replace(pos, data.find('\n', pos) - pos, value));
     };
-    mutate("version=", "2");
+    mutate("version=", "1");
+    mutate("version=", "3");
     mutate("theme=", "5");
     mutate("layout=", "3");
     mutate("metric=", "9");
     mutate("ip=", "192.168.1.256");
     mutate("slots=", "1,2,3,4,2");
+    mutate("autoStart=", "2");
+    mutate("autoStart=", "01");
+    reject(record + "autoStart=1\n");
+
+    // A complete v1 record migrates on the next save and remains available
+    // for rollback until another valid generation replaces the backup.
+    const std::string legacy = "version=1\ntheme=4\nlayout=2\nmetric=1\nbars=1\nmanual=1\n"
+                               "ip=169.254.0.255\nslots=9,5,8,7,6\n";
+    for (size_t i = 0; i < legacy.size(); ++i)
+        reject(legacy.substr(0, i));
+    reject(legacy + "autoStart=0\n");
+    writeFile(path, legacy);
+    Settings migrated = custom;
+    migrated.autoStart = true;
+    loaded = custom;
+    CHECK(loaded.load(path) && same(loaded, migrated));
+    CHECK(readFile(path) == legacy);
+    CHECK(loaded.save(path));
+    CHECK(readFile(backup.c_str()) == legacy);
+    const auto upgraded = readFile(path);
+    CHECK(upgraded.find("version=2\n") == 0);
+    CHECK(upgraded.find("autoStart=1\n") != std::string::npos);
+    loaded = custom;
+    CHECK(loaded.load(path) && same(loaded, migrated));
+    writeFile(path, upgraded.substr(0, upgraded.find("autoStart=")));
+    loaded = custom;
+    CHECK(loaded.load(path) && same(loaded, migrated));
 
     // A failed staging write cannot damage the active record.
     CHECK(defaults.save(path));

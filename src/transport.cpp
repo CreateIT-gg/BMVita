@@ -4,6 +4,7 @@
 
 #ifdef __vita__
 #include <psp2/net/net.h>
+#include <psp2/net/net_syscalls.h>
 #include <psp2/net/netctl.h>
 #include <psp2/sysmodule.h>
 #endif
@@ -75,18 +76,38 @@ bool allowed(uint8_t pid) {
 
 } // namespace
 
+Wifi classifySsid(const char* ssid) {
+    if (!ssid || !*ssid) return Wifi::Unknown;
+    if (strcmp(ssid, "ENET_WIFI") == 0) return Wifi::Enet;
+    if (strncmp(ssid, "ENET_WIFI_", 10) == 0) return Wifi::Variant;
+    return Wifi::Other;
+}
+
 namespace wire {
 
 #ifdef __vita__
 alignas(64) static uint8_t pool[256 * 1024];
 
-bool wifi(bool requireEnet) {
+Wifi wifi() {
     int state = 0;
-    if (sceNetCtlInetGetState(&state) < 0 || state != SCE_NETCTL_STATE_CONNECTED) return false;
-    if (!requireEnet) return true;
+    if (sceNetCtlInetGetState(&state) < 0) return Wifi::Unknown;
+    if (state == SCE_NETCTL_STATE_DISCONNECTED) return Wifi::Offline;
+    if (state != SCE_NETCTL_STATE_CONNECTED) return Wifi::Joining;
     SceNetCtlInfo info{};
-    return sceNetCtlInetGetInfo(SCE_NETCTL_INFO_GET_SSID, &info) == 0 &&
-           !strncmp(info.ssid, "ENET_WIFI", 9) && (info.ssid[9] == '\0' || info.ssid[9] == '_');
+    if (sceNetCtlInetGetInfo(SCE_NETCTL_INFO_GET_SSID, &info) < 0) return Wifi::Unknown;
+    info.ssid[sizeof info.ssid - 1] = 0;
+    return classifySsid(info.ssid);
+}
+
+// Ask the Vita connection manager to try its saved profiles. This is a local,
+// nonblocking request, with no datagram, SSID override or profile edits.
+// The manager's result never substitutes for observing the actual association.
+int requestJoin() {
+    const int s = sceNetSyscallSocket("BMVita join", SCE_NET_AF_INET, SCE_NET_SOCK_DGRAM, 0);
+    if (s < 0) return s;
+    const int rc = sceNetSyscallIcmConnect(s, SCE_NET_MSG_DONTWAIT);
+    sceNetSyscallClose(s);
+    return rc;
 }
 
 void close(int fd, int epoll) {
@@ -191,8 +212,11 @@ int write(int fd, const uint8_t* src, size_t size) {
 
 #elif !defined(BM_TRANSPORT_TEST)
 // A native desktop preview must never contact an adapter.
-bool wifi(bool) {
-    return false;
+Wifi wifi() {
+    return Wifi::Unknown;
+}
+int requestJoin() {
+    return -1;
 }
 void close(int, int) {}
 int identify(const uint8_t*, size_t) {
@@ -217,8 +241,12 @@ int write(int, const uint8_t*, size_t) {
 
 } // namespace wire
 
-bool Transport::start(const char* ip, uint32_t now) {
+bool Transport::start(const char* ip, uint32_t now, bool automatic) {
     stop();
+    automatic_ = automatic;
+    nextJoin_ = now;
+    joins_ = 0;
+    lastJoin_ = 0;
     manualIp_ = ip && *ip ? parseIp(ip) : 0;
     if (ip && *ip && !manualIp_) {
         status_ = "Check local IP";
@@ -274,13 +302,17 @@ void Transport::stop() {
 }
 
 void Transport::fail(const char* reason, uint32_t now) {
-    // Two retries, only after a delay. Require a new user action after that.
-    if (++attempts_ >= 3) {
+    // A parked car may power the adapter or the ECU well after the Vita.
+    // Keep automatic sessions armed but cap the retry rate. Manual sessions
+    // keep the original limit of two retries.
+    constexpr uint32_t delays[] = {1200, 2400, 5000, 10000, 20000, 30000};
+    if (!automatic_ && attempts_ >= 2) {
         stop();
     } else {
         closeSocket();
         state_ = State::Retry;
-        deadline_ = now + 1200 * attempts_;
+        deadline_ = now + delays[attempts_];
+        if (attempts_ + 1u < sizeof(delays) / sizeof(delays[0])) ++attempts_;
     }
     status_ = reason;
 }
@@ -303,12 +335,43 @@ void Transport::poll(Telemetry& t, uint32_t now, Gauge priority) {
         wifiCheck_ = now;
     }
 
-    if (due(now, wifiCheck_)) {
+    // Poll slowly while idle. During an automatic session validate the link
+    // before processing packets, including the first frame after a resume.
+    if ((automatic_ && state_ != State::Wifi) || due(now, wifiCheck_)) {
         wifiCheck_ = now + 500;
-        if (!wire::wifi(!manualIp_)) {
-            if (state_ != State::Wifi) return fail("Wi-Fi disconnected", now);
-            if (due(now, deadline_)) stop();
-            status_ = manualIp_ ? "Connect Wi-Fi" : "Join ENET_WIFI";
+        const Wifi link = wire::wifi();
+        const bool match =
+            link == Wifi::Enet ||
+            (!automatic_ && (link == Wifi::Variant || (manualIp_ && link == Wifi::Other)));
+        if (!match) {
+            if (!automatic_) {
+                if (state_ != State::Wifi) {
+                    t.reset();
+                    return fail("Wi-Fi disconnected", now);
+                }
+                if (due(now, deadline_)) stop();
+                status_ = manualIp_ ? "Connect Wi-Fi" : "Join ENET_WIFI";
+                return;
+            }
+            if (state_ != State::Wifi) {
+                closeSocket();
+                t.reset();
+                state_ = State::Wifi;
+                attempts_ = 0;
+            }
+            if (link == Wifi::Offline && due(now, nextJoin_)) {
+                nextJoin_ = now + 15000;
+                lastJoin_ = wire::requestJoin();
+                ++joins_;
+            }
+            if (link == Wifi::Other || link == Wifi::Variant)
+                status_ = "Switch to ENET_WIFI";
+            else if (link == Wifi::Joining)
+                status_ = "Joining Wi-Fi";
+            else if (link == Wifi::Unknown)
+                status_ = "Checking Wi-Fi";
+            else
+                status_ = "Waiting for ENET_WIFI";
             return;
         }
         if (state_ == State::Wifi) {
@@ -340,7 +403,12 @@ void Transport::poll(Telemetry& t, uint32_t now, Gauge priority) {
         status_ = "Checking sensors";
         lastGood_ = now;
     }
-    if (state_ == State::Reading) readSensors(t, now, priority);
+    if (state_ == State::Reading) {
+        readSensors(t, now, priority);
+        // A previous link's BARO, peaks, capability maps and pending PID
+        // backoff must not influence a new engine session.
+        if (state_ != State::Reading) t.reset();
+    }
 }
 
 void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
@@ -371,8 +439,11 @@ void Transport::readSensors(Telemetry& t, uint32_t now, Gauge priority) {
         used += 6 + bytes;
         const unsigned control = (unsigned(p[4]) << 8) | p[5];
         if (control == 0x12) aliveDue_ = true;
-        if ((control >= 0x40 && control <= 0x4f) || control == 0xff)
-            return fail("ENET request refused", now);
+        if ((control >= 0x40 && control <= 0x4f) || control == 0xff) {
+            stop();
+            status_ = "ENET request refused";
+            return;
+        }
         // Acknowledgements do not contain sensor data. Only accept replies
         // from the engine to us while waiting on this particular PID.
         if (control != 1 || bytes < 5 || p[6] != engine || p[7] != tester || pending_ == idlePid ||

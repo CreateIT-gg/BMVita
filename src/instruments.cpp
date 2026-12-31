@@ -180,9 +180,9 @@ void Dashboard::footer() {
                 ? "L / R    Slot         D-PAD    Gauge         X    Assign         O    Cancel"
             : screen == Address ? "LEFT / RIGHT    Field       UP / DOWN    Value       L / R    "
                                   "+/-10       X    Save       O    Cancel"
-            : screen == Exit ? "X    Close BMVita                 O    Return"
-                             : "UP / DOWN    Navigate         LEFT / RIGHT    Change         X    "
-                               "Choose         O    Back";
+            : screen == Exit    ? "X    Close BMVita                 O    Return"
+                                : "D-PAD    Change        X    Choose        TRIANGLE    Vita "
+                               "Settings        O    Back";
         p.label(cx, 517, 13, s, soft, Center, Sans, 0, 910);
         return;
     }
@@ -543,25 +543,27 @@ void Dashboard::garage() {
         return;
     }
 
-    p.label(52, 94, 12, "DASHBOARD SETTINGS", muted, LeftEdge, Sans, 2);
+    p.label(52, 88, 12, "DASHBOARD SETTINGS", muted, LeftEdge, Sans, 2);
     char ip[20];
     snprintf(ip, sizeof ip, "%d.%d.%d.%d", cfg.ip[0], cfg.ip[1], cfg.ip[2], cfg.ip[3]);
-    const char* names[] = {"Data source",    "Theme",      "Units",       "Side gauges",
-                           "ENET discovery", "Gateway IP", "Reset peaks", "Quit BMVita"};
-    const char* choices[] = {demo ? "Connect to ENET" : "Return to simulator",
-                             a.name,
-                             cfg.metric ? "Metric" : "US",
-                             cfg.bars ? "Segments" : "Mini charts",
-                             cfg.manual ? "Manual" : "Automatic",
-                             cfg.manual ? ip : "Set address",
-                             "All gauges",
-                             "Save & exit"};
-    for (int i = 0; i < 8; i++) {
-        int y = 116 + 44 * i;
+    const char* names[garageRows] = {"Data source", "Theme",          "Units",
+                                     "Side gauges", "ENET discovery", "Gateway IP",
+                                     "On launch",   "Reset peaks",    "Quit BMVita"};
+    const char* choices[garageRows] = {demo ? "Connect to ENET" : "Use simulator",
+                                       a.name,
+                                       cfg.metric ? "Metric" : "US",
+                                       cfg.bars ? "Segments" : "Mini charts",
+                                       cfg.manual ? "Manual" : "Automatic",
+                                       cfg.manual ? ip : "Set address",
+                                       cfg.autoStart ? "Auto ENET_WIFI" : "Simulator",
+                                       "All gauges",
+                                       "Save & exit"};
+    for (int i = 0; i < garageRows; i++) {
+        int y = garageTop + garageStep * i;
         if (row == i)
-            p.box(40, y, 545, 42, 10, a.main, a.main);
+            p.box(40, y, 545, garageStep - 2, 10, a.main, a.main);
         else
-            p.rect(53, y + 42, 518, 1, border);
+            p.rect(53, y + garageStep - 2, 518, 1, border);
         p.label(57, y + 21, 15, names[i], i == row ? night : white);
         p.label(553, y + 21, 14, choices[i], i == row ? night : soft, RightEdge);
         if (i == row) {
@@ -576,22 +578,25 @@ void Dashboard::garage() {
     p.label(627, 301, 18, "MINI COOPER S", white, LeftEdge, Display, 2);
     p.label(916, 301, 12, "2019", a.main, RightEdge, Sans, 1);
     p.rect(627, 324, 288, 1, border);
-    const char* help[8][4] = {{"Park before connecting.", "Join ENET_WIFI in Vita Settings.",
-                               "ENET support is experimental.", "Only sensor reads are sent."},
-                              {"Choose a color palette.", "Press Triangle to cycle themes",
-                               "from any dashboard view.", ""},
-                              {"US uses psi and Fahrenheit.", "Metric uses bar and Celsius.",
-                               "Changes apply to all gauges.", ""},
-                              {"Mini charts show the last 12s", "with an adaptive vertical scale.",
-                               "Segments use the dial range.", ""},
-                              {"Auto looks for an ENET adapter", "on the ENET_WIFI network.",
-                               "Manual uses your local IP", "on the current Wi-Fi network."},
-                              {"Use a known gateway address.", "The initial IP is an example.",
-                               "Change it in simulator mode.", ""},
-                              {"Start tracking highs and lows", "from the current readings.",
-                               "The trace history stays intact.", ""},
-                              {"Save your dashboard settings", "and stop any ENET connection.",
-                               "Each launch starts in demo.", ""}};
+    const char* help[garageRows][4] = {
+        {"Park before connecting.", "Save ENET_WIFI once in", "Vita Settings. Press Triangle",
+         "to open Settings."},
+        {"Choose a color palette.", "Press Triangle to cycle themes", "from any dashboard view.",
+         ""},
+        {"US uses psi and Fahrenheit.", "Metric uses bar and Celsius.",
+         "Changes apply to all gauges.", ""},
+        {"Mini charts show the last 12s", "with an adaptive vertical scale.",
+         "Segments use the dial range.", ""},
+        {"Auto finds the adapter IP.", "Manual uses a saved gateway.", "On launch both require",
+         "the exact name ENET_WIFI."},
+        {"Use a known gateway address.", "The initial IP is an example.",
+         "Change it in simulator mode.", ""},
+        {"Choose the next launch mode.", "Auto waits for ENET_WIFI", "and reads available gauges.",
+         "Simulator stays offline."},
+        {"Start tracking highs and lows", "from the current readings.",
+         "The trace history stays intact.", ""},
+        {"Save your dashboard settings", "and stop any ENET connection.",
+         "The launch mode is saved.", ""}};
     for (int i = 0; i < 4; i++)
         p.label(627, 348 + 29 * i, 13, help[row][i], i == 0 ? white : soft, LeftEdge, Sans, 0, 289);
 }

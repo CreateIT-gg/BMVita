@@ -33,9 +33,11 @@ struct Series {
     float at(int i) const { return values[(head + i) % N]; }
 };
 
+enum class Launch { Saved, Simulator };
+
 class Dashboard {
   public:
-    bool init(const char* settingsPath = nullptr);
+    bool init(const char* settingsPath = nullptr, Launch mode = Launch::Saved);
     bool frame(uint32_t nowMs, const Input& input, uint32_t* rgba);
     void shutdown();
     const Settings& settings() const { return cfg; }
@@ -63,16 +65,18 @@ class Dashboard {
     alignas(64) Color dial[400 * 400]{};
     Color art[320 * 172]{};
     bool artLoaded = false;
-    // One small local report per explicit ENET attempt, no packet data.
+    static constexpr int garageTop = 107, garageStep = 41, garageRows = 9;
+    // One small local report per ENET session, no packet data.
     const char* lastStatus = nullptr;
     uint32_t sessionStart = 0;
-    unsigned seen = 0, reportLines = 0;
+    unsigned seen = 0, reportLines = 0, loggedJoins = 0;
+    bool automaticSession = false;
     void report();
     void changed();
     void save();
     void assign(int which, Gauge g);
     void setLayout(int n);
-    void switchSource();
+    void switchSource(bool automatic = false);
     void resetPeaks();
     void toast(const char* text);
     bool input(Input in);

@@ -20,7 +20,7 @@ static void capture(const char* path, uint32_t keys = 0) {
     png_image_free(&image);
 }
 int main() {
-    if (!dashboard.init()) return 1;
+    if (!dashboard.init(nullptr, bm::Launch::Simulator)) return 1;
     for (; now < 35200; now += 200)
         dashboard.frame(now, Input{}, pixels);
     capture("docs/drive.png");

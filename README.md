@@ -2,11 +2,15 @@
 
 A standalone PS Vita instrument panel for a 2019 MINI Cooper S. Put boost in the center, tap a side gauge to swap it in, or follow one sensor across a 30-second trace. Everything runs on the Vita. No phone, Android Auto, Vita Auto plugin, server or account is required.
 
-[Download the 0.1.0 preview](https://github.com/CreateIT-gg/BMVita/releases/tag/v0.1.0) · [Parked test guide](docs/parked-test.md) · [Build from source](#build-from-source)
+[Download the 0.2.0 preview](https://github.com/CreateIT-gg/BMVita/releases/tag/v0.2.0) · [Parked test guide](docs/parked-test.md) · [Build from source](#build-from-source)
 
 ![BMVita Drive view with simulator readings and the Sunset palette](docs/drive.png)
 
-**First preview.** The screenshots use the same 960×544 renderer as the VPK with simulated data. The native package builds and the host tests pass. Physical Vita operation, connection to a generic ENET adapter, and each live signal on the MINI still need verification. The app always starts in **Simulator**. Only an explicit switch to ENET starts network activity.
+**New in 0.2.0 — automatic ENET startup.** Save `ENET_WIFI` once in Vita Wi-Fi Settings. With Wi-Fi on, launch BMVita and it will request a saved network connection if needed, wait for the exact SSID, find the adapter and start reading the engine automatically. Missing readings stay blank. An upgrade from 0.1.0 keeps your gauge layout and enables automatic startup.
+
+The [Vita chooses the strongest saved access point](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Start** and then **Triangle** in Garage to open Vita Settings and pick `ENET_WIFI`. The app leaves your saved networks alone. To stay offline on future launches, select **Garage → On launch → Simulator**.
+
+The screenshots show simulated data from the same 960×544 renderer as the VPK. The native package builds and the offline tests pass. Automatic association on real Vita hardware, the adapter's response and individual live signals on a MINI remain unverified.
 
 ## Ten gauges for the Cooper S
 
@@ -30,17 +34,17 @@ Gauge availability depends on the engine controller. Boost requires fresh readin
 ## Install and play
 
 1. Copy `BMVita.vpk` from the release to `ux0:VPK/BMVita.vpk` with VitaShell. Create the folder if needed.
-2. Exit USB mode, open the VPK in VitaShell and install it. Look for the orange needle icon. The title ID is `BMVITA001` and Vita package version is `00.10`.
-3. Launch BMVita. Let the simulator run or push the left stick up for more throttle and down for less. Center the stick to resume the automatic cycle.
-4. Press **START** for Garage. Choose Sunset, Glacier, Matcha, Arcade or Rally. Set US or metric units and choose mini charts or segmented bars. The layout, five dial assignments and preferences persist in `ux0:data/BMVita/settings.ini` with a backup.
-5. When parked and ready to try the adapter, follow the [connection guide](docs/parked-test.md). No system plugin, configuration edit or reboot is part of the installation.
+2. Exit USB mode, open the VPK in VitaShell and install it. Look for the orange needle icon. The title ID is `BMVITA001` and Vita package version is `00.20`.
+3. With the vehicle parked, join `ENET_WIFI` in Vita Wi-Fi Settings once. Leave Wi-Fi on. Launch BMVita. If you saved the network before, just launch the app. See the [parked test guide](docs/parked-test.md) for the connection status and troubleshooting.
+4. Press **Start** for Garage. **Data source → Use simulator** stops the current session and lets you try the gauges offline. Push the left stick up for more throttle and down for less. Center it to resume the automatic cycle.
+5. Adjust **On launch** separately to set the next launch mode. Choose Sunset, Glacier, Matcha, Arcade or Rally. Set US or metric units and choose mini charts or segmented bars. Preferences persist in `ux0:data/BMVita/settings.ini` with a backup. No system plugin, configuration edit or reboot is required.
 
 | Control | Action |
 | --- | --- |
 | L / R or D-pad | Change the main gauge in Drive or Trace. Move the highlight in Grid. |
 | Cross | In Drive, choose a slot with L / R, select one of ten gauges with the D-pad, then Cross to assign. An existing gauge swaps positions. In Grid, focus the selected gauge. |
 | Square | Cycle Drive, Grid and Trace. Grid opens the selected gauge in Trace. |
-| Triangle | Change the color theme. |
+| Triangle | Change the color theme on the dashboard. In Garage, open Vita Settings. |
 | Select | Reset highs and lows, keeping the trace. |
 | Start / Circle | Open Garage or leave it. Circle also cancels edits and returns to Drive. |
 | Front touchscreen | Tap a side gauge to swap with the center, tap the dial to arrange, or use the tabs, grid and Garage rows. |
@@ -94,7 +98,7 @@ c++ -std=c++17 -O2 tools/make_livearea.cpp $(pkg-config --libs --cflags cairo-ft
 ## Design and dependencies
 
 * [Telemetry](src/telemetry.cpp) decodes [standard OBD-II PIDs](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979), prioritizes the selected channel, backs off on missing replies and expires old samples.
-* [Transport](src/transport.cpp) implements a bounded, read-only BMW HSFZ client. [EdiabasLib](https://github.com/uholeschak/ediabaslib/blob/master/EdiabasLib/EdiabasLib/EdInterfaceEnet.cs) and [HSFZ packet examples](https://github.com/rawmind0/rawenet/blob/master/docs/hsfz-protocol.md) informed discovery and framing. Standard Mode 01 over this path remains experimental.
+* [Transport](src/transport.cpp) implements a bounded, read-only BMW HSFZ client. [EdiabasLib](https://github.com/uholeschak/ediabaslib/blob/master/EdiabasLib/EdiabasLib/EdInterfaceEnet.cs) and [HSFZ packet examples](https://github.com/rawmind0/rawenet/blob/master/docs/hsfz-protocol.md) informed discovery and framing. Standard Mode 01 over this path remains experimental. When disconnected, BMVita uses the [VitaSDK connection manager request](https://github.com/vitasdk/vita-headers/blob/master/include/psp2/net/net_syscalls.h#L51) and watches [NetCtl](https://github.com/vitasdk/vita-headers/blob/master/include/psp2/net/netctl.h) for a confirmed association.
 * [Dashboard](src/dashboard.cpp) keeps simulated and live readings separate. [Instruments](src/instruments.cpp) and [Paint](src/paint.cpp) share the native and desktop rendering code.
 * [Barlow and Barlow Condensed](https://github.com/jpt/barlow) ship under the [SIL Open Font License](assets/barlow-OFL.txt). [stb_truetype](third_party/stb_truetype.h) includes its license options. Only the bundled trusted fonts are loaded.
 

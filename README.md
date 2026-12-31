@@ -24,7 +24,7 @@ Put boost or a tachometer in the center, choose four side gauges and check the l
 
 **New in 0.3.1** — Every F-series chassis has its own Garage illustration, drawn to its real proportions. The shift light starts with a slow yellow pulse, quickens through orange to red and pulses fast at the threshold. Restoring the factory redline is now a row on the Shift light page. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
-**Preview status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.1 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
+**Status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.1 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
 
 ## See it running
 

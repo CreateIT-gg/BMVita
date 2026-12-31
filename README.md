@@ -1,14 +1,56 @@
+<div align="center">
+
+<img src="assets/icon0.png" width="96" alt="BMVita app icon">
+
 # BMVita
 
-Build a custom BMW or MINI dashboard on a PS Vita. Put boost or a tachometer in the center, choose four side gauges and watch a 30-second trace with one tap. BMVita runs entirely on the Vita, without a phone, Android Auto, system plugin or server.
+**A BMW and MINI instrument dashboard for the PS Vita**
 
-[Download BMVita](https://github.com/CreateIT-gg/BMVita/releases) · [Install](#install-and-try-it) · [Parked ENET test](docs/parked-test.md) · [Build from source](#build-from-source)
+[Download](https://github.com/CreateIT-gg/BMVita/releases) · [Watch the demo](docs/media/demo.mp4) · [Install](#install-and-try-it) · [Controls](#dashboard-controls) · [Connect to the car](#connect-to-enet_wifi) · [Build](#build-from-source)
 
-![Drive dashboard with a central boost gauge and four side gauges](docs/drive.png)
+<img src="docs/media/drive.webp" width="860" alt="Drive view running in the simulator. The boost needle sweeps while four side gauges update, and the screen edges glow as RPM climbs.">
+
+<sub>Recorded from the app's own renderer at the Vita's 960×544 resolution, with simulated readings.</sub>
+
+</div>
+
+Put boost or a tachometer in the center, choose four side gauges and check the last 30 seconds of any sensor with one tap. BMVita runs entirely on the Vita, without a phone, Android Auto, system plugin or server.
+
+- **17 gauges** with peaks, history and US or metric units
+- **Shift light** around the edge of the screen, with a threshold for each car
+- **510 BMW and MINI F-series variants**, each model with its own saved dashboard
+- **Simulator** built in, so you can try everything without a car
+- **Read-only ENET connection** over Wi-Fi (experimental)
 
 **New in 0.3.0** — Save a dashboard for each model, pick from 17 gauges and set a shift light that works even when the tachometer is off screen. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
-**Preview status** — These screenshots use simulated data and the same 960×544 renderer as the VPK. Version 0.3.0 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
+**Preview status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.0 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
+
+## See it running
+
+| Drive, Grid and Trace | Shift light |
+| --- | --- |
+| ![Switching from Drive to Grid, moving the highlight, then opening the boost trace](docs/media/views.webp) | ![Revving past the 6,500 rpm threshold as the screen edges turn from amber to red](docs/media/shift.webp) |
+| **Square** cycles the three views. | The edges brighten as RPM climbs and pulse at the threshold. |
+
+| Arrange your gauges | Pick your car |
+| --- | --- |
+| ![Replacing the oil temperature gauge with a tachometer](docs/media/arrange.webp) | ![Browsing MINI chassis and models in Garage](docs/media/garage.webp) |
+| **Cross** opens Arrange. Choose a slot, then a gauge. | **Start → Square** opens the vehicle selector. |
+
+[Watch the full demo](docs/media/demo.mp4) (56 seconds, 3.6 MB, no sound).
+
+### Themes
+
+Press **Triangle** on the dashboard to change color. The background stays true black, so those pixels are off on the OLED screen.
+
+| Sunset | Glacier | Matcha |
+| --- | --- | --- |
+| ![Sunset theme, orange and teal](docs/themes/sunset.png) | ![Glacier theme, blue and violet](docs/themes/glacier.png) | ![Matcha theme, green](docs/themes/matcha.png) |
+
+| Arcade | Rally |
+| --- | --- |
+| ![Arcade theme, pink and blue](docs/themes/arcade.png) | ![Rally theme, yellow and white](docs/themes/rally.png) |
 
 ## Install and try it
 
@@ -138,6 +180,13 @@ cmake -S . -B build-host -DBMVITA_HOST=ON -DBMVITA_PREVIEW=ON -DBMVITA_CAPTURES=
 cmake --build build-host --parallel
 ./build-host/capture
 ./build-host/preview
+```
+
+`capture` writes the screenshots in `docs/`. `record` runs scripted button presses and writes raw frames for a video encoder. Scenes are `tour`, `drive`, `views`, `arrange`, `themes`, `garage` and `shift`.
+
+```sh
+./build-host/record tour | ffmpeg -f rawvideo -pix_fmt rgba -s 960x544 -r 30 -i - \
+  -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart docs/media/demo.mp4
 ```
 
 Use arrows, X/O/S/T, Q/E, Enter and Backspace for the D-pad, face buttons, shoulders, Start and Select. Click to tap, hold Space or Z for full or idle throttle, and press Escape to close. The desktop preview runs in memory.

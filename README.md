@@ -218,4 +218,8 @@ Car shapes are in [car_designs.inc](tools/car_designs.inc). Run `./build-host/li
 * [Dashboard](src/dashboard.cpp) keeps simulated and live readings separate. [Instruments](src/instruments.cpp) and [Paint](src/paint.cpp) share the native and desktop rendering code.
 * [Barlow and Barlow Condensed](https://github.com/jpt/barlow) ship under the [SIL Open Font License](assets/barlow-OFL.txt). [stb_truetype](third_party/stb_truetype.h) includes its license options. Only the bundled trusted fonts are loaded.
 
-BMVita is an independent homebrew project. BMW, MINI and PlayStation are trademarks of their respective owners.
+## License and disclaimer
+
+BMVita is released under the [MIT License](LICENSE). The bundled fonts and stb_truetype keep their own licenses, listed above.
+
+**BMVita is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by BMW, MINI or Sony.** BMW, MINI, PlayStation and PS Vita are trademarks of their respective owners and are used here only to describe compatibility.

@@ -1,6 +1,6 @@
 # Automatic ENET startup · parked test
 
-**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S Clubman (F54), generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.2 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
+**Target setup** — A homebrew-enabled PS Vita, an F-series BMW or MINI and a generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.2 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
 
 ## Save the adapter once
 

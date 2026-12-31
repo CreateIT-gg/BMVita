@@ -20,8 +20,11 @@ void Dashboard::loadArt(int index) {
 #endif
     artLoaded = false;
     if (!f) return;
-    const long offset = static_cast<long>(v.body) * static_cast<long>(sizeof art);
-    artLoaded = fseek(f, offset, SEEK_SET) == 0 && fread(art, sizeof art, 1, f) == 1;
+    // Shared sky first, then this drawing's own rows.
+    constexpr size_t shared = 320 * sharedRows, own = sizeof art / sizeof *art - shared;
+    const long offset = static_cast<long>((shared + v.art() * own) * sizeof *art);
+    artLoaded = fread(art, sizeof *art, shared, f) == shared && fseek(f, offset, SEEK_SET) == 0 &&
+                fread(art + shared, sizeof *art, own, f) == own;
     fclose(f);
     if (!artLoaded) return;
     // The atlas's fourth byte contains the fraction of each pixel belonging
@@ -162,12 +165,7 @@ void Dashboard::shiftInput(Input in) {
         screen = shiftOrigin;
         return;
     }
-    if (k & Triangle) {
-        editLimit = 0;
-        shiftRow = 0;
-        return;
-    }
-    shiftRow = wrap(shiftRow + bool(k & Down) - bool(k & Up), 3);
+    shiftRow = wrap(shiftRow + bool(k & Down) - bool(k & Up), 4);
     int direction = bool(k & Right) - bool(k & Left);
     if (x >= 32 && x < 572) {
         if (y >= 139 && y < 240) {
@@ -179,11 +177,11 @@ void Dashboard::shiftInput(Input in) {
             editMode = std::min(2, (x - 32) / 180);
         }
         if (y >= 327 && y < 376) {
-            shiftRow = 0;
-            editLimit = 0;
+            shiftRow = 2;
+            k |= Cross;
         }
         if (y >= 388 && y < 458) {
-            shiftRow = 2;
+            shiftRow = 3;
             k |= Cross;
         }
     }
@@ -194,7 +192,7 @@ void Dashboard::shiftInput(Input in) {
         editLimit = base ? std::clamp(base + direction * 50 + jump * 500, 2000, 12000) : 2000;
     }
     if (shiftRow == 1 && direction) editMode = wrap(editMode + direction, 3);
-    if ((k & Start) || ((k & Cross) && shiftRow == 2)) {
+    if ((k & Start) || ((k & Cross) && shiftRow == 3)) {
         Settings updated = cfg;
         updated.rpmLimit = editLimit;
         updated.shift = editMode;
@@ -207,7 +205,11 @@ void Dashboard::shiftInput(Input in) {
         cachedDial = -1;
         screen = shiftOrigin;
         toast("Shift light saved");
-    } else if (k & Cross)
-        shiftRow++;
+    } else if (k & Cross) {
+        // Restoring drops the custom value, then offers Save like any other
+        // edit. Cross on the mode skips past it so it is never hit by accident.
+        if (shiftRow == 2) editLimit = 0;
+        shiftRow = shiftRow == 0 ? 1 : 3;
+    }
 }
 } // namespace bm

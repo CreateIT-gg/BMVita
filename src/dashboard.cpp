@@ -137,7 +137,7 @@ void Dashboard::report() {
         return;
     }
     if (!reportLines)
-        fprintf(f, "BMVita 0.3.0  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
+        fprintf(f, "BMVita 0.3.1  %s  %s discovery  | elapsed ms, state, gauges seen so far\n",
                 automaticSession ? "startup" : "manual start", cfg.manual ? "manual" : "automatic");
     fprintf(f, "%lu  %s  |", static_cast<unsigned long>(now - sessionStart), status);
     for (int i = 0; i < COUNT; i++)
@@ -382,8 +382,8 @@ bool Dashboard::frame(uint32_t nowMs, const Input& in, uint32_t* rgba) {
     if (dirty && now - changedAt >= 650) save();
     if (demo) {
         float t = now * 0.001f;
-        float throttle = in.throttle < 0 ? 0.52f + 0.33f * sinf(t * 0.92f) + 0.11f * sinf(t * 2.4f)
-                                         : in.throttle;
+        float throttle =
+            in.throttle < 0 ? 0.52f + 0.33f * sinf(t * 0.5f) + 0.11f * sinf(t * 1.3f) : in.throttle;
         data.demo(now, throttle, float(redline()));
     } else {
         data.prioritizeRpm(cfg.shift && redline());

@@ -1,6 +1,6 @@
 # Automatic ENET startup · parked test
 
-**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S Clubman (F54), generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.0 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
+**Target setup** — Homebrew-enabled PS Vita PCH-1101 on 3.65, 2019 MINI Cooper S Clubman (F54), generic RJ45 / Wi-Fi ENET adapter broadcasting the open network `ENET_WIFI`. Version 0.3.1 still needs a hardware test. This update can begin read-only requests as soon as BMVita opens. Avoid running it during vehicle programming or coding.
 
 ## Save the adapter once
 
@@ -13,7 +13,7 @@
 
 With the car stationary, open Grid and check which of the seven new channels have data. Speed can show zero and RPM can be zero with the engine stopped. The catalyst temperature and commanded mixture channels depend on ECU support. The local report lists the names of responding channels.
 
-Use **Garage → Data source → Use simulator** to try the shift light. In Garage press **R**, check the selected redline and choose **Pulse**. Press **Start** to save and **Circle** to return to the dashboard. Confirm **SIMULATOR** at the top, then push the left stick up. The edge should glow, turn red and pulse. Release the stick to resume the demo. No engine revving is needed.
+Use **Garage → Data source → Use simulator** to try the shift light. In Garage press **R**, check the selected redline and choose **Pulse**. Press **Start** to save and **Circle** to return to the dashboard. Confirm **SIMULATOR** at the top, then push the left stick up. The edge should pulse slowly in yellow, quicken through orange to red, then pulse fast at the redline. Release the stick to resume the demo. No engine revving is needed.
 
 ## Test the next launch
 

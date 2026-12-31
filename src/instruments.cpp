@@ -353,7 +353,7 @@ void Dashboard::footer() {
                                              {'o', "", "Back"}};
         static constexpr Hint shiftHints[] = {{'k', "D-PAD", "Edit"},
                                               {'k', "L / R", "500 rpm"},
-                                              {'t', "", "Factory"},
+                                              {'x', "", "Select"},
                                               {'k', "START", "Save"},
                                               {'o', "", "Cancel"}};
         const Hint* row = screen == EditCar   ? carHints
@@ -1001,8 +1001,17 @@ void Dashboard::shiftView() {
                        : black);
         p.label(x + 88, 284, 15, modes[i], focused ? black : active ? a.main : muted, Center);
     }
-    p.label(302, 351, 14, factory ? "Restore factory redline" : "Clear custom redline", soft,
-            Center);
-    applyButton(p, 392, a.main, shiftRow == 2, "Save for this model");
+    const bool restore = shiftRow == 2;
+    panel(p, 30, 327, 544, 48, restore ? a.main : hairline,
+          restore ? mix(black, a.main, 40) : black);
+    p.label(48, 351, 14, factory ? "Restore factory redline" : "Clear custom redline",
+            restore ? white : soft);
+    if (factory) snprintf(value, sizeof value, "%d rpm", factory);
+    p.label(556, 351, 13,
+            !editLimit ? (factory ? "In use" : "None set")
+            : factory  ? value
+                       : "Clear",
+            restore ? a.main : muted, RightEdge);
+    applyButton(p, 392, a.main, shiftRow == 3, "Save for this model");
 }
 } // namespace bm

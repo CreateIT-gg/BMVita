@@ -9,6 +9,9 @@ constexpr Vehicle cars[] = {
 #include "mini.inc"
 #include "bmw.inc"
 };
+constexpr Artwork artworks[] = {
+#include "car_art.inc"
+};
 constexpr const char* bodies[] = {
     "3-door",     "5-door",      "Clubman", "Countryman",   "Convertible",
     "Sedan",      "Long sedan",  "Touring", "Gran Turismo", "Coupe",
@@ -63,6 +66,18 @@ int Vehicle::referenceRpm(int year) const {
         (!strcmp(model, "Cooper S") || !strcmp(model, "Cooper S ALL4")) && year >= 2016 &&
         year <= 2019)
         return 6500;
+    return 0;
+}
+
+int artworkCount() {
+    return sizeof artworks / sizeof *artworks;
+}
+const Artwork& artwork(int i) {
+    return artworks[(i >= 0 && i < artworkCount()) ? i : 0];
+}
+int Vehicle::art() const {
+    for (int i = 0; i < artworkCount(); i++)
+        if (!strcmp(artworks[i].chassis, chassis) && strstr(model, artworks[i].trim)) return i;
     return 0;
 }
 

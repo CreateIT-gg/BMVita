@@ -29,30 +29,41 @@ inline void illuminate(Color& dst, Color light) {
 void ShiftLight::draw(Paint& p, uint32_t now, float rpm, bool fresh, int limit, int mode) {
     if (!p.pixels || !fresh || !std::isfinite(rpm) || limit <= 0 || (mode != 1 && mode != 2) ||
         rpm <= limit * 0.8f) {
-        pulsingAtLimit = 0;
+        pulsing = atLimit = 0;
         return;
     }
 
-    // Keep phase through tiny fluctuations around the limit. A falling
-    // reading gradually removes the pulse over the last 2% of the scale.
     const float fraction = rpm / limit;
-    if (mode != 2 || fraction <= 0.98f || pulsingAtLimit != limit) pulsingAtLimit = 0;
-    if (mode == 2 && rpm >= limit && !pulsingAtLimit) {
-        pulseAt = now;
-        pulsingAtLimit = limit;
-    }
     const float t = std::clamp((fraction - 0.8f) * 5.f, 0.f, 1.f);
-    float strength = t * (1.5f - 0.5f * t);
-    if (pulsingAtLimit) {
-        // Three cycles every two seconds. Start at the crest and never go dark.
-        const float phase = float((now - pulseAt) % 2000) * (6.f * 3.14159265f / 2000.f);
-        const float fade = std::clamp((fraction - 0.98f) * 50.f, 0.f, 1.f);
-        strength *= 1.f - 0.32f * (1.f - std::cos(phase)) * fade * fade * (3.f - 2.f * fade);
+    float strength = 1.f - (1.f - t) * (1.f - t) * (1.f - t); // yellow already shows clearly
+    if (mode == 2) {
+        // Breathe slowly at first and quicken toward the limit, then jump to
+        // the fast pulse. That stays below three flashes a second, the usual
+        // safety guideline for flashing red.
+        const bool restart = pulsing != limit;
+        if (restart) phase = 0;
+        if (restart || fraction <= 0.98f) atLimit = 0;
+        const float rate = atLimit ? 2.8f : 0.6f + 1.f * t;
+        if (!restart) phase = std::fmod(phase + float(now - last) * 0.001f * rate, 1.f);
+        if (rpm >= limit && !atLimit) {
+            // Start the fast pulse at its crest. Jitter around the limit does
+            // not restart it until the reading drops 2%.
+            atLimit = limit;
+            phase = 0;
+        }
+        pulsing = limit;
+        last = now;
+        strength *= 1.f - 0.32f * (1.f - std::cos(phase * 6.2831853f)); // never fully dark
+    } else {
+        pulsing = atLimit = 0;
     }
 
-    constexpr Color amber = rgb(0xffb525), orange = rgb(0xff6908), red = rgb(0xff101b);
-    const Color hue = t <= 0.5f ? mix(amber, orange, int(t * 510.f + 0.5f))
-                                : mix(orange, red, int((t - 0.5f) * 510.f + 0.5f));
+    // Hold yellow long enough to notice, then pass through orange to red.
+    constexpr Color yellow = rgb(0xffd21a), orange = rgb(0xff7408), red = rgb(0xff101b);
+    const auto blend = [t](Color a, Color b, float from, float to) {
+        return mix(a, b, int(std::clamp((t - from) / (to - from), 0.f, 1.f) * 255.f + 0.5f));
+    };
+    const Color hue = t <= 0.6f ? blend(yellow, orange, 0.2f, 0.6f) : blend(orange, red, 0.6f, 1.f);
 
     // Compute only one profile per frame. A tight rim sits on a wide,
     // soft falloff. Skip the fully transparent rows at low brightness.

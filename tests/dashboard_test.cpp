@@ -84,9 +84,14 @@ static void modelDashboards() {
     input(Right);
     input(Start);
     assert(app.redline() == 6550 && conf.layout == 1);
+    // Restore is a row of its own, reached and applied with the D-pad and Cross.
     input(0, 860, 419);
-    input(Triangle);
-    input(Start);
+    input(Down);
+    input(Down);
+    input(Cross);
+    assert(conf.rpmLimit == 6550); // still an edit until saved
+    input(Cross);
+    assert(app.redline() == 6500 && !conf.rpmLimit && conf.layout == 1);
     input(Circle);
     input(Cross);
     input(0, 702, 295);
@@ -131,14 +136,33 @@ static void modelDashboards() {
     input(Left);
     input(Start);
     assert(conf.rpmLimit == 7050 && conf.shift == 1 && conf.theme == 1 && conf.slots[0] == RPM);
-    input(R);
-    input(Triangle);
-    input(Circle);
-    assert(conf.rpmLimit == 7050);
+    // Triangle no longer clears the value, and leaving discards a restore.
     input(R);
     input(Triangle);
     input(Start);
+    assert(conf.rpmLimit == 7050);
+    input(R);
+    input(0, 300, 351);
+    input(Circle);
+    assert(conf.rpmLimit == 7050);
+    // Cross on a mode moves to Save without touching the custom value.
+    input(R);
+    input(Down);
+    input(Cross);
+    input(Cross);
+    assert(conf.rpmLimit == 7050);
+    // Restore by touch, save, and confirm it survives a restart.
+    input(R);
+    input(0, 300, 351);
+    input(0, 246, 428);
     assert(app.redline() == 6500 && conf.rpmLimit == 0);
+    {
+        static Dashboard restarted;
+        assert(restarted.init(path.c_str(), Launch::Simulator));
+        assert(std::string(restarted.settings().vehicle) == "MINI-F54-Cooper_S");
+        assert(restarted.redline() == 6500 && !restarted.settings().rpmLimit);
+        assert(restarted.settings().shift == 1);
+    }
     input(Square);
     input(Up);
     input(Up);

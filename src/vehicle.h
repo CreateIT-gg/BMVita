@@ -1,7 +1,7 @@
 #pragma once
 
 namespace bm {
-// Body indices are the on-disk order of the Garage illustration atlas.
+// Body style, used for the name shown beside the chassis.
 enum class Body {
     Mini3,
     Mini5,
@@ -36,7 +36,17 @@ struct Vehicle {
     unsigned paint() const;
     const char* bodyName() const;
     int referenceRpm(int year) const;
+    int art() const; // index of the Garage drawing
 };
+
+// A Garage drawing and the models it covers. See car_art.inc.
+struct Artwork {
+    const char* chassis;
+    const char* trim;
+};
+constexpr int sharedRows = 48; // sky rows stored once at the start of cars.bin
+int artworkCount();
+const Artwork& artwork(int i);
 
 int vehicleCount();
 const Vehicle& vehicle(int i);

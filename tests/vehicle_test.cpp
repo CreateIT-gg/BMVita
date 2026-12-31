@@ -137,11 +137,26 @@ void browse(int direction) {
     CHECK(static_cast<int>(seen.size()) == vehicleCount());
 }
 
+// Each model has a drawing of its own chassis, and no drawing is left unused.
+void artwork() {
+    std::set<int> used;
+    for (int i = 0; i < vehicleCount(); ++i) {
+        const auto& car = vehicle(i);
+        const int art = car.art();
+        CHECK(art >= 0 && art < artworkCount());
+        CHECK(std::string(bm::artwork(art).chassis) == car.chassis);
+        CHECK(std::string(car.model).find(bm::artwork(art).trim) != std::string::npos);
+        used.insert(art);
+    }
+    CHECK(static_cast<int>(used.size()) == artworkCount());
+}
+
 } // namespace
 
 int main() {
     defaultsAndLimits();
     catalogue();
+    artwork();
     browse(1);
     browse(-1);
     std::printf("Vehicle catalogue and picker passed for %d models.\n", vehicleCount());

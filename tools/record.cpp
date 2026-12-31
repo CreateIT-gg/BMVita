@@ -34,7 +34,7 @@ static void sweep(float from, float to, float seconds) {
 // Ease off from the simulator's automatic throttle cycle down to idle.
 static void settle() {
     const float t = frames / 30.f;
-    sweep(0.52f + 0.33f * sinf(t * 0.92f) + 0.11f * sinf(t * 2.4f), 0, 1.5f);
+    sweep(0.52f + 0.33f * sinf(t * 0.5f) + 0.11f * sinf(t * 1.3f), 0, 1.5f);
 }
 
 static void drive() {
@@ -87,8 +87,10 @@ static void garage() {
 }
 static void shift() {
     hold(0.5f, 0);
-    sweep(0, 1, 3);
-    hold(1.3f, 1);
+    sweep(0, 0.66f, 1.6f);
+    sweep(0.66f, 0.82f, 5.5f); // climb slowly from yellow to red
+    sweep(0.82f, 1, 0.5f);
+    hold(2.2f, 1);
     sweep(1, 0, 1.8f);
     hold(0.4f, 0);
 }

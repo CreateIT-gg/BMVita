@@ -22,23 +22,23 @@ Put boost or a tachometer in the center, choose four side gauges and check the l
 - **Simulator** built in, so you can try everything without a car
 - **Read-only ENET connection** over Wi-Fi (experimental)
 
-**New in 0.3.0** — Save a dashboard for each model, pick from 17 gauges and set a shift light that works even when the tachometer is off screen. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
+**New in 0.3.1** — Every F-series chassis has its own Garage illustration, drawn to its real proportions. The shift light starts with a slow yellow pulse, quickens through orange to red and pulses fast at the threshold. Restoring the factory redline is now a row on the Shift light page. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
-**Preview status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.0 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
+**Preview status** — Every screenshot and clip on this page uses simulated data and the same 960×544 renderer as the VPK. Version 0.3.1 still needs physical Vita and vehicle testing. Live ENET support is experimental. Choosing a car in Garage does not guarantee its engine controller will supply any particular reading.
 
 ## See it running
 
 | Drive, Grid and Trace | Shift light |
 | --- | --- |
-| ![Switching from Drive to Grid, moving the highlight, then opening the boost trace](docs/media/views.webp) | ![Revving past the 6,500 rpm threshold as the screen edges turn from amber to red](docs/media/shift.webp) |
-| **Square** cycles the three views. | The edges brighten as RPM climbs and pulse at the threshold. |
+| ![Switching from Drive to Grid, moving the highlight, then opening the boost trace](docs/media/views.webp) | ![Revving past the 6,500 rpm threshold as the screen edges pulse from yellow through orange to red](docs/media/shift.webp) |
+| **Square** cycles the three views. | A slow yellow pulse quickens to red, then pulses fast at the threshold. |
 
 | Arrange your gauges | Pick your car |
 | --- | --- |
 | ![Replacing the oil temperature gauge with a tachometer](docs/media/arrange.webp) | ![Browsing MINI chassis and models in Garage](docs/media/garage.webp) |
 | **Cross** opens Arrange. Choose a slot, then a gauge. | **Start → Square** opens the vehicle selector. |
 
-[Watch the full demo](docs/media/demo.mp4) (56 seconds, 3.6 MB, no sound).
+[Watch the full demo](docs/media/demo.mp4) (61 seconds, 2.9 MB, no sound).
 
 ### Themes
 
@@ -54,7 +54,7 @@ Press **Triangle** on the dashboard to change color. The background stays true b
 
 ## Install and try it
 
-1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.0 uses title ID `BMVITA001` and Vita package version `00.30`. You can install over an earlier build.
+1. On a homebrew-enabled Vita, use VitaShell USB mode to copy `BMVita.vpk` to `ux0:VPK/` or another folder. Exit USB mode, open the VPK and install it. Version 0.3.1 uses title ID `BMVITA001` and Vita package version `00.31`. You can install over an earlier build.
 2. Open BMVita. It starts in **Auto ENET_WIFI** by default. To try the dashboard without a car, press **Start** for Garage and choose **Data source → Use simulator**. Look for **SIMULATOR** in the top right.
 3. Push the left stick up for more simulated throttle or down for less. Let go to resume the automatic sweep. Tap a side gauge to swap it into the center.
 4. To stay offline next time, set **Garage → On launch → Simulator**. **Data source** changes the current session. **On launch** changes the next one.
@@ -71,7 +71,7 @@ Press **Start → Square** or tap the car in Garage. Choose the make, chassis, m
 - Press **Cross** to open the list. Use the D-pad to browse, **L / R** to jump five entries and **Cross** to accept a choice.
 - Press **Start** on the selector or tap **Load dashboard** to save. **Circle** backs out of a list or cancels the selection.
 
-Garage has 510 choices across the F-series catalogues. See [57 MINI variants across eight chassis](docs/mini-catalogue.md) and [453 BMW variants across 51 chassis](docs/bmw-catalogue.md) for year ranges, regional differences and RPM sources. The 18 illustrations represent body styles. Check the chassis and badge on your car when years overlap.
+Garage has 510 choices across the F-series catalogues. See [57 MINI variants across eight chassis](docs/mini-catalogue.md) and [453 BMW variants across 51 chassis](docs/bmw-catalogue.md) for year ranges, regional differences and RPM sources. Every chassis has its own illustration, 94 in all, with separate drawings for versions such as M cars, John Cooper Works and Cooper SE. Check the chassis and badge on your car when years overlap.
 
 **Each model and chassis remembers** five gauge positions, dashboard view, theme, units, side gauge style, RPM override and shift light mode. Years of the same model share a dashboard. Changing models resets readings, peaks and chart history. Returning to a model recalls its layout.
 
@@ -87,11 +87,11 @@ In Garage press **R**, or tap **Shift light** in Grid. Select **Off**, **Glow** 
 | --- | --- |
 | ![RPM threshold and shift light modes](docs/shift.png) | ![Tachometer and shift light in the simulator](docs/tach.png) |
 
-- **Glow** begins above 80% of the selected RPM. The edges brighten from amber through orange to red. **Pulse** adds a red pulse at the threshold. **Off** disables the edge effect.
-- Use **Up / Down** to choose a row. On **Redline**, **Left / Right** adjust by 50 rpm and **L / R** by 500 rpm. The override range is 2,000–12,000 rpm. **Triangle** clears the override. Press **Start** or tap **Save for this model** to apply. **Circle** cancels.
+- **Glow** begins above 80% of the selected RPM. The edges brighten steadily from yellow through orange to red. **Pulse** uses the same colors with a slow pulse that quickens as RPM climbs, then a fast red pulse at the threshold. **Off** disables the edge effect.
+- Use **Up / Down** to choose a row. On **Redline**, **Left / Right** adjust by 50 rpm and **L / R** by 500 rpm. The override range is 2,000–12,000 rpm. Choose **Restore factory redline** to drop your override. On models without a published value the row reads **Clear custom redline**. Press **Start** or tap **Save for this model** to apply. **Circle** cancels.
 - The light uses the latest unsmoothed engine speed in Drive, Grid and Trace. It goes dark when the sample is invalid or at least 350 ms old. A slow link can interrupt the cue. The tachometer marks the selected threshold in red.
 
-BMVita uses a published reference where available. For example, the [2016–2019 F54 Cooper S and S ALL4](docs/mini-catalogue.md#shift-light) use 6,500 rpm. In Pulse mode the glow begins just above 5,200 rpm and pulses at 6,500. The [BMW reference table](docs/bmw-catalogue.md#shift-light-sources) lists 34 variants with documented values. **SET RPM** means a reference is missing. The cue stays inactive until you enter a threshold.
+BMVita uses a published reference where available. For example, the [2016–2019 F54 Cooper S and S ALL4](docs/mini-catalogue.md#shift-light) use 6,500 rpm. In Pulse mode the glow begins just above 5,200 rpm and reaches its fastest pulse at 6,500. The [BMW reference table](docs/bmw-catalogue.md#shift-light-sources) lists 34 variants with documented values. **SET RPM** means a reference is missing. The cue stays inactive until you enter a threshold.
 
 The app cannot read the ECU's actual rev limiter or account for software tunes, temperature or gear. Check your vehicle's instruments and manual before choosing a threshold. The [2019 Clubman manual, page 136](https://www.miniusa.com/content/dam/mini/PDF/archiveownermanuals/MY19/2019_MINI_Clubman.pdf#page=136) explains the tachometer's red zone. Always follow the car's own warnings.
 
@@ -194,9 +194,11 @@ Use arrows, X/O/S/T, Q/E, Enter and Backspace for the D-pad, face buttons, shoul
 The app icon, LiveArea artwork and Garage illustrations ship in `assets/`. To regenerate them, install Cairo with FreeType and libpng, then run these commands from the repository root.
 
 ```sh
-c++ -std=c++17 -O2 tools/make_livearea.cpp $(pkg-config --libs --cflags cairo-ft libpng) -o build-host/livearea
+c++ -std=c++17 -O2 tools/make_livearea.cpp src/vehicle.cpp $(pkg-config --libs --cflags cairo-ft libpng) -o build-host/livearea
 ./build-host/livearea
 ```
+
+Car shapes are in [car_designs.inc](tools/car_designs.inc). Run `./build-host/livearea cars` to redraw only the cars.
 
 ## Design and dependencies
 

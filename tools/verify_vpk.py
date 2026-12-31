@@ -31,7 +31,7 @@ with ZipFile(argv[1] if len(argv) == 2 else "build-vita/BMVita.vpk") as archive:
     names = archive.namelist()
     check(len(names) == len(set(names)), "Duplicate package files")
     sfo = sfo_values(archive.read("sce_sys/param.sfo"))
-    for key, value in (("TITLE_ID", "BMVITA001"), ("TITLE", "BMVita"), ("APP_VER", "00.30")):
+    for key, value in (("TITLE_ID", "BMVITA001"), ("TITLE", "BMVita"), ("APP_VER", "00.31")):
         check(sfo[key] == value, f"Unexpected {key}")
     check(archive.read("eboot.bin")[:4] == b"SCE\0", "Invalid SELF signature")
     prefix = "sce_sys/livearea/contents/"
@@ -43,7 +43,10 @@ with ZipFile(argv[1] if len(argv) == 2 else "build-vita/BMVita.vpk") as archive:
                                 (prefix + "startup.png", 280, 158)]:
         data = archive.read(path)
         check(unpack_from(">IIBB", data, 16) == (width, height, 8, 3), f"Bad PNG format {path}")
-    check(len(archive.read("assets/cars.bin")) == 18 * 320 * 172 * 4, "Bad garage artwork")
+    drawings = sum(line.startswith("{") for line in
+                   (assets.parent / "src/car_art.inc").read_text().splitlines())
+    check(len(archive.read("assets/cars.bin")) == 320 * 4 * (48 + drawings * 124),
+          "Bad garage artwork")
     for name in ["Barlow-SemiBold.ttf", "BarlowCondensed-Bold.ttf", "cars.bin",
                  "barlow-OFL.txt", "barlowcondensed-OFL.txt"]:
         check(archive.read("assets/" + name) == (assets / name).read_bytes(), name)

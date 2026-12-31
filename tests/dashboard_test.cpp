@@ -1,4 +1,5 @@
 #include "dashboard.h"
+#include "console.h"
 #include <cassert>
 #include <cstdio>
 #include <set>
@@ -10,6 +11,18 @@ using namespace bm;
 static Dashboard dashboard;
 static uint32_t pixels[W * H], now = 0;
 
+// Stands in for the console, recording each request to leave for Vita Settings.
+static int settingsOpened = 0;
+static bool settingsAvailable = true;
+static const char* settingsFile = nullptr;
+static bool savedFirst = false;
+bool bm::console::openVitaSettings() {
+    ++settingsOpened;
+    Settings stored;
+    savedFirst = settingsFile && stored.load(settingsFile) && !stored.autoStart;
+    return settingsAvailable;
+}
+
 static void step(uint32_t keys = 0, int x = -1, int y = -1, float throttle = -1.f) {
     bool running = dashboard.frame(now, Input{keys, x, y, throttle}, pixels);
     now += 200;
@@ -20,6 +33,86 @@ static void step(uint32_t keys = 0, int x = -1, int y = -1, float throttle = -1.
     for (auto g : s.slots)
         assert(g >= 0 && g < COUNT && seen.insert(g).second);
 }
+// Triangle in Garage asks first. Only Cross or its button leaves the app.
+static void vitaSettings() {
+    char folder[] = "/tmp/bmvita-leave-XXXXXX";
+    assert(mkdtemp(folder));
+    const auto path = std::string(folder) + "/settings.ini";
+    settingsFile = path.c_str();
+    settingsOpened = 0;
+    static Dashboard app;
+    assert(app.init(path.c_str(), Launch::Simulator));
+    uint32_t at = 0;
+    auto press = [&](uint32_t key, int x = -1, int y = -1) {
+        assert(app.frame(at += 100, Input{key, x, y}, pixels));
+    };
+    const auto& conf = app.settings();
+    auto onDashboard = [&] { // Triangle changes the theme only there.
+        const int theme = conf.theme;
+        press(Triangle);
+        return conf.theme != theme;
+    };
+    press(0);
+    assert(onDashboard() && settingsOpened == 0);
+    press(Start);
+    press(0, 250, 372); // On launch, an unsaved change
+    assert(!conf.autoStart);
+
+    // The opening press never confirms, even with Cross pressed alongside it.
+    press(Triangle | Cross);
+    press(0);
+    assert(settingsOpened == 0);
+    // Other buttons and touches outside both buttons do nothing.
+    const int theme = conf.theme;
+    for (uint32_t key : {Triangle, Square, Start, Select, L, R, Up, Down, Left, Right})
+        press(key);
+    press(0, 480, 200);
+    press(0, 480, 350); // between the buttons
+    press(0, 40, 350);
+    press(0, 860, 30);
+    assert(settingsOpened == 0 && conf.theme == theme && app.isDemo());
+    // Circle, alone or with Cross, returns to Garage without leaving.
+    press(Circle | Cross);
+    assert(settingsOpened == 0);
+    press(Triangle);
+    press(Circle);
+    press(Cross); // the On launch row again, not the pop-up
+    assert(settingsOpened == 0 && conf.autoStart);
+    // Cancel button.
+    press(Triangle);
+    press(0, 610, 350);
+    assert(settingsOpened == 0);
+    press(Circle);
+    assert(onDashboard());
+
+    // Cross asks the console once, after saving, and leaves Garage waiting.
+    press(Start);
+    Settings before;
+    assert(before.load(path.c_str()) && before.autoStart);
+    press(0, 250, 372); // off now, but not yet on disk
+    assert(!conf.autoStart);
+    press(Triangle);
+    press(Cross);
+    assert(settingsOpened == 1 && savedFirst);
+    press(0);
+    assert(settingsOpened == 1);
+    press(Triangle);
+    press(0, 350, 350); // its button
+    assert(settingsOpened == 2);
+    // A refusal keeps the app open, in Garage.
+    settingsAvailable = false;
+    press(Triangle);
+    press(Cross);
+    assert(settingsOpened == 3);
+    settingsAvailable = true;
+    press(Circle);
+    assert(onDashboard() && settingsOpened == 3);
+    app.shutdown();
+    settingsFile = nullptr;
+    unlink((path + ".bak").c_str());
+    assert(unlink(path.c_str()) == 0 && rmdir(folder) == 0);
+}
+
 static void launchPreference() {
     char folder[] = "/tmp/bmvita-launch-XXXXXX";
     assert(mkdtemp(folder));
@@ -33,17 +126,17 @@ static void launchPreference() {
     // The On launch touch row affects the next launch only.
     assert(live.frame(2, Input{0, 250, 372}, pixels));
     assert(!live.settings().autoStart && !live.isDemo());
-    // Triangle leaves Garage, saves the change and keeps the app and its
+    // Circle leaves Garage, saves the change and keeps the app and its
     // session running. On the dashboard it cycles the theme again.
     const int theme = live.settings().theme;
-    assert(live.frame(3, Input{Triangle}, pixels));
+    assert(live.frame(3, Input{Circle}, pixels));
     Settings stored;
     assert(stored.load(path.c_str()) && !stored.autoStart);
     assert(!live.isDemo() && live.settings().theme == theme);
     assert(live.frame(4, Input{Triangle}, pixels));
     assert(live.settings().theme == (theme + 1) % 5);
     assert(live.frame(5, Input{Triangle | Start}, pixels)); // Garage
-    assert(live.frame(6, Input{Triangle}, pixels));
+    assert(live.frame(6, Input{Circle}, pixels));
     assert(live.settings().theme == (theme + 1) % 5);
     live.shutdown();
 
@@ -297,6 +390,7 @@ int main() {
     step(Cross);
     assert(!dashboard.frame(now, Input{Cross}, pixels));
     dashboard.shutdown();
+    vitaSettings();
     launchPreference();
     modelDashboards();
     puts("Dashboard controls and demo isolation passed.");

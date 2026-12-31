@@ -76,5 +76,7 @@ int main() {
         save(path);
         dashboard.frame(now++, Input{Triangle}, pixels);
     }
+    dashboard.frame(now++, Input{Start}, pixels);
+    capture("docs/vita-settings.png", Triangle);
     dashboard.shutdown();
 }

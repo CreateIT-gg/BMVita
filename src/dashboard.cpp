@@ -1,10 +1,9 @@
 #include "dashboard.h"
+#include "console.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#ifdef __vita__
-#endif
 
 namespace bm {
 namespace {
@@ -154,6 +153,21 @@ void Dashboard::resetPeaks() {
     data.clearPeaks();
     toast("Peaks reset");
 }
+void Dashboard::leaveInput(Input in) {
+    const auto tapped = [&](int left) {
+        return in.x >= left && in.x < left + leaveWidth && in.y >= leaveTop &&
+               in.y < leaveTop + leaveHeight;
+    };
+    if ((in.pressed & Circle) || tapped(leaveCancel)) {
+        screen = Setup;
+        return;
+    }
+    if (!(in.pressed & Cross) && !tapped(leaveOpen)) return;
+    // Garage is waiting if the driver declines the system's own prompt.
+    screen = Setup;
+    save();
+    if (!console::openVitaSettings()) toast("Open Settings from LiveArea");
+}
 bool Dashboard::input(Input in) {
     uint32_t k = in.pressed;
     const int x = in.x, y = in.y;
@@ -168,6 +182,10 @@ bool Dashboard::input(Input in) {
     if (screen == Exit) {
         if (k & Cross) return false;
         if (k & (Start | Circle)) screen = Setup;
+        return true;
+    }
+    if (screen == Leave) {
+        leaveInput(in);
         return true;
     }
     if (screen == Address) {
@@ -206,9 +224,13 @@ bool Dashboard::input(Input in) {
             openShift();
             return true;
         }
-        if (k & (Circle | Triangle)) {
+        if (k & Circle) {
             screen = Run;
             save();
+            return true;
+        }
+        if (k & Triangle) {
+            screen = Leave;
             return true;
         }
         if (x >= 42 && x < 590 && y >= garageTop && y < garageTop + garageStep * garageRows) {

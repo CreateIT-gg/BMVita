@@ -22,7 +22,7 @@ Put boost or a tachometer in the center, choose four side gauges and check the l
 - **Simulator** built in, so you can try everything without a car
 - **Read-only ENET connection** over Wi-Fi (experimental)
 
-**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press. Garage shows the name of the Wi-Fi network the Vita is on. **Triangle** in Garage returns to the dashboard instead of opening Vita Settings, which closed the app.
+**New in 0.3.2** — **Data source** in Garage shows the source in use and switches between ENET and Simulator with one press. Garage shows the name of the Wi-Fi network the Vita is on. **Triangle** in Garage now shows a reminder to select your adapter before it opens Vita Settings. Press **Cross** to continue or **Circle** to stay in BMVita.
 
 **New in 0.3.1** — Every F-series chassis has its own Garage illustration, drawn to its real proportions. The shift light starts with a slow yellow pulse, quickens through orange to red and pulses fast at the threshold. Restoring the factory redline is now a row on the Shift light page. The OLED design from 0.2.1 keeps the background true black with a continuous illuminated dial, large fixed-width numbers and smooth needle and chart motion. The numeric readouts show the latest valid samples directly.
 
@@ -107,7 +107,7 @@ The app cannot read the ECU's actual rev limiter or account for software tunes, 
 | Cross in Drive | Open Arrange. Choose a slot with L / R, a gauge with the D-pad and Cross to assign. Gauges already on the dashboard swap positions. |
 | Cross in Grid or Trace | Return to Drive with the selected gauge in the center. |
 | Square | Cycle Drive, Grid and Trace. Moving from Grid to Trace follows the highlighted gauge. |
-| Triangle | Cycle Sunset, Glacier, Matcha, Arcade and Rally. In Garage, return to the dashboard. |
+| Triangle | Cycle Sunset, Glacier, Matcha, Arcade and Rally. In Garage, open the **Vita Settings** pop-up: Cross continues to Vita Settings and closes BMVita, Circle cancels. |
 | Select | Reset highs and lows while keeping chart history. |
 | Start | Open or leave Garage. To exit, choose **Quit BMVita** and confirm with Cross. |
 | Circle | Leave Garage, cancel an edit or return to Drive. |
@@ -155,7 +155,9 @@ The top of Garage shows the Wi-Fi network the Vita is on, or **Not connected**. 
 
 BMVita checks the name before it looks for the car, so it does not search your home Wi-Fi or a public network for one. **Auto ENET_WIFI** accepts only `ENET_WIFI`. Setting **Data source** to **ENET** also accepts names that begin with `ENET_WIFI_`. If your adapter uses another name, connect to it, enter its address under **Gateway IP**, then set **Data source** to **ENET**. A gateway address you enter yourself is used on whichever network the Vita is on, so check the name first.
 
-The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, quit BMVita, select your adapter in Vita Settings and open BMVita again. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
+The [Vita favors the strongest saved network](https://manuals.playstation.net/document/en/psvita/settings/wifi.html). If it stays on home Wi-Fi, press **Triangle** in Garage, then **Cross** to go to Vita Settings. Open **Network → Wi-Fi Settings**, select your adapter and open BMVita again. BMVita leaves your Wi-Fi profiles alone. For a known local gateway address, edit **Garage → Gateway IP** while in Simulator. The initial address is an example.
+
+![Pop-up in Garage with Open Vita Settings and Cancel buttons](docs/vita-settings.png)
 
 The client only requests current sensor data and support information over BMW ENET. It has no coding, fault-clearing or actuator functions. Bluetooth OBD adapters are unsupported. Some gateways or engines may require BMW-specific requests. See the [parked test guide](docs/parked-test.md) for network options, status messages and the local reports in `ux0:data/BMVita/enet.log` and `enet-previous.log`.
 

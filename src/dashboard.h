@@ -52,7 +52,7 @@ class Dashboard {
     int redline() const { return cfg.rpmLimit ? cfg.rpmLimit : car().referenceRpm(cfg.year); }
 
   private:
-    enum Screen { Run, Arrange, Setup, Address, Exit, EditCar, List, Shift };
+    enum Screen { Run, Arrange, Setup, Address, Exit, EditCar, List, Shift, Leave };
     int current = 0;
     Selection pick{}, prior{};
     int field = 0, editLimit = 0, editMode = 0, shiftRow = 0, previewIndex = -1;
@@ -98,6 +98,9 @@ class Dashboard {
     Color art[320 * 172]{};
     bool artLoaded = false;
     static constexpr int garageTop = 107, garageStep = 41, garageRows = 9;
+    // Vita Settings pop-up: two buttons on one line.
+    static constexpr int leaveTop = 322, leaveHeight = 56, leaveWidth = 236;
+    static constexpr int leaveOpen = 232, leaveCancel = 492;
     // One small local report per ENET session, no packet data.
     const char* lastStatus = nullptr;
     uint32_t sessionStart = 0;
@@ -110,6 +113,7 @@ class Dashboard {
     void setLayout(int n);
     void switchSource(bool automatic = false);
     void resetPeaks();
+    void leaveInput(Input in);
     void toast(const char* text);
     bool input(Input in);
     void draw();

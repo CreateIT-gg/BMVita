@@ -13,7 +13,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(DASHBOARD src/dashboard.cpp src/instruments.cpp src/paint.cpp src/garage.cpp src/vehicle.cpp src/shift.cpp
-              src/telemetry.cpp src/transport.cpp src/settings.cpp)
+              src/telemetry.cpp src/transport.cpp src/settings.cpp src/console.cpp)
 add_compile_options(-Wall -Wextra -fno-exceptions -fno-rtti)
 include_directories(src)
 
@@ -52,7 +52,8 @@ else()
     target_compile_options(bmvita PRIVATE -O3 -ffunction-sections -fdata-sections)
     target_link_libraries(bmvita PRIVATE
         SceDisplay_stub SceCtrl_stub SceTouch_stub SceSysmem_stub SceIofilemgr_stub
-        SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceSysmodule_stub m)
+        SceProcessmgr_stub SceKernelThreadMgr_stub SceNet_stub SceNetCtl_stub SceNetPs_stub SceSysmodule_stub
+        SceAppMgr_stub m)
     vita_create_self(eboot.bin bmvita)
     # Keep the identity fixed. SDK versions differ in the content ID they fill in,
     # and VitaShell passes it to the system installer, so updates must match.

@@ -249,7 +249,7 @@ void Dashboard::draw() {
         carView();
     else if (screen == Shift)
         shiftView();
-    else if (screen == Setup || screen == Address || screen == Exit)
+    else if (screen == Setup || screen == Address || screen == Exit || screen == Leave)
         garage();
     else if (screen == Arrange || cfg.layout == 1)
         grid();
@@ -343,7 +343,10 @@ void Dashboard::footer() {
                                          {'x', "", "Choose"},
                                          {'s', "", "Car"},
                                          {'k', "R", "Shift light"},
+                                         {'t', "", "Vita Settings"},
                                          {'o', "", "Dashboard"}};
+        static constexpr Hint settings[] = {{'x', "", "Open Vita Settings"},
+                                            {'o', "", "Cancel"}};
         static constexpr Hint carHints[] = {{'k', "D-PAD", "Edit"},
                                             {'x', "", "List / apply"},
                                             {'k', "L / R", "Chassis"},
@@ -364,8 +367,12 @@ void Dashboard::footer() {
                           : screen == Arrange ? arrange
                           : screen == Address ? address
                           : screen == Exit    ? leave
+                          : screen == Leave   ? settings
                                               : setup;
-        const int n = screen == Exit ? 2 : (screen == List || screen == Arrange) ? 4 : 5;
+        const int n = screen == Exit || screen == Leave     ? 2
+                      : screen == List || screen == Arrange ? 4
+                      : screen == Setup                     ? 6
+                                                            : 5;
         const int gap = n >= 5 ? 29 : 38;
         int width = -gap;
         for (int i = 0; i < n; i++)
@@ -798,6 +805,21 @@ void Dashboard::garage() {
         panel(p, 208, 185, 544, 165, rgb(0x3a404b));
         p.label(cx, 242, 25, "Close BMVita?", white, Center);
         p.label(cx, 294, 14, "Your layout and theme will be saved.", muted, Center);
+        return;
+    }
+    if (screen == Leave) {
+        panel(p, 190, 138, 580, 268, rgb(0x3a404b));
+        p.label(cx, 182, 25, "Connect to your adapter", white, Center);
+        p.label(cx, 228, 15, "In Vita Settings, open Network > Wi-Fi Settings", soft, Center);
+        p.label(cx, 252, 15, "and select your adapter.", soft, Center);
+        p.label(cx, 288, 13, "BMVita will close. Open it again once you are connected.", muted,
+                Center);
+        panel(p, leaveOpen, leaveTop, leaveWidth, leaveHeight, a.main, a.main);
+        p.label(leaveOpen + leaveWidth / 2, leaveTop + leaveHeight / 2, 15, "Open Vita Settings",
+                black, Center);
+        panel(p, leaveCancel, leaveTop, leaveWidth, leaveHeight, hairline);
+        p.label(leaveCancel + leaveWidth / 2, leaveTop + leaveHeight / 2, 15, "Cancel", white,
+                Center);
         return;
     }
     if (screen == Address) {
